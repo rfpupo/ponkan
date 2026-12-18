@@ -9,6 +9,11 @@ use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 use uuid::Uuid;
 use walkdir::WalkDir;
 
+// Limites proporcionais ao tamanho real de uma árvore Config do VALORANT.
+const MAX_TREE_FILES: usize = 2048;
+const MAX_TREE_FILE: u64 = 16 * 1024 * 1024;
+const MAX_TREE_TOTAL: u64 = 64 * 1024 * 1024;
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Profile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -22,6 +27,10 @@ pub struct Profile {
     pub author: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Conta de origem (subject Riot) de uma captura nativa. Nunca é exportada
+    /// no manifesto .pkn; serve para escopar a restauração e proteger outras contas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_subject: Option<String>,
 }
 
 fn io<T>(value: std::io::Result<T>) -> Result<T, String> {
@@ -30,14 +39,43 @@ fn io<T>(value: std::io::Result<T>) -> Result<T, String> {
 
 pub fn data_root() -> Result<PathBuf, String> {
     let base = PathBuf::from(std::env::var("LOCALAPPDATA").map_err(|_| "AppData não encontrado")?);
-    Ok(crate::migration::storage_root_at(
-        &base,
-        cfg!(debug_assertions),
-    ))
+    // Três contextos com raízes próprias distintas:
+    // - Produção: PonkanData.
+    // - Dev Live: PonkanDevData (dados do app separados do publicado; a Config
+    //   real do VALORANT fica fora daqui e é compartilhada com o jogo).
+    // - Dev Sandbox: PonkanDevData\sandbox-data (biblioteca, locks, Config
+    //   simulada, links e estado isolados do Dev Live — nenhuma fixture ou
+    //   snapshot de sandbox aparece no Dev Live e vice-versa).
+    // Overrides explícitos (PONKAN_DATA_ROOT) só valem no Dev Sandbox.
+    #[cfg(debug_assertions)]
+    {
+        if crate::dev_env::is_live() {
+            return Ok(crate::migration::storage_root_at(&base, true));
+        }
+        if let Some(p) = std::env::var_os("PONKAN_DATA_ROOT") {
+            return Ok(PathBuf::from(p));
+        }
+        Ok(crate::migration::storage_root_at(&base, true).join("sandbox-data"))
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        Ok(crate::migration::storage_root_at(&base, false))
+    }
 }
 pub fn config_root() -> Result<PathBuf, String> {
+    // Dev Sandbox (padrão) nunca toca a config real do VALORANT: usa o sandbox
+    // sob PonkanDevData (PONKAN_CONFIG_ROOT pode sobrescrever para o laboratório).
+    // Dev Live (`PONKAN_ENV=live`) usa a config real, ignorando overrides.
+    // Produção mantém o caminho real inalterado.
+    #[cfg(debug_assertions)]
+    if crate::dev_env::is_sandbox() {
+        if let Some(p) = std::env::var_os("PONKAN_CONFIG_ROOT") {
+            return Ok(PathBuf::from(p));
+        }
+        return Ok(data_root()?.join("sandbox").join("Config"));
+    }
     Ok(
-        PathBuf::from(std::env::var("LOCALAPPDATA").map_err(|_| "AppData não encontrado")?)
+        Path::new(&std::env::var_os("LOCALAPPDATA").ok_or("AppData não encontrado")?)
             .join("VALORANT")
             .join("Saved")
             .join("Config"),
@@ -66,6 +104,15 @@ pub fn validate_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 pub fn require_game_closed() -> Result<(), String> {
+    // Dev Sandbox: o "jogo" é simulado pelo estado do sandbox (game_open), não
+    // pelo processo real; configurar o VALORANT aberto não bloqueia o sandbox.
+    #[cfg(debug_assertions)]
+    if crate::dev_env::is_sandbox() {
+        if crate::sandbox_riot::game_open()? {
+            return Err("Feche o VALORANT antes de continuar".into());
+        }
+        return Ok(());
+    }
     let mut system = sysinfo::System::new();
     system.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
     for process in system.processes().values() {
@@ -82,6 +129,7 @@ pub(crate) fn file_map(root: &Path) -> Result<BTreeMap<PathBuf, (u64, String)>, 
         return Err("Configurações locais não encontradas".into());
     }
     let mut map = BTreeMap::new();
+    let mut total = 0u64;
     for entry in WalkDir::new(root) {
         let entry = entry.map_err(|e| e.to_string())?;
         let kind = entry.file_type();
@@ -96,6 +144,17 @@ pub(crate) fn file_map(root: &Path) -> Result<BTreeMap<PathBuf, (u64, String)>, 
                 map.insert(rel, (0, "directory".into()));
             }
         } else if kind.is_file() {
+            if map.len() >= MAX_TREE_FILES {
+                return Err("Quantidade excessiva de arquivos de configuração".into());
+            }
+            let len = io(fs::metadata(entry.path()))?.len();
+            if len > MAX_TREE_FILE {
+                return Err("Arquivo de configuração muito grande".into());
+            }
+            total = total.saturating_add(len);
+            if total > MAX_TREE_TOTAL {
+                return Err("Configurações locais excedem o limite de tamanho".into());
+            }
             let data = io(fs::read(entry.path()))?;
             let hash = format!("{:x}", Sha256::digest(&data));
             map.insert(rel, (data.len() as u64, hash));
@@ -114,6 +173,8 @@ pub fn copy_tree(source: &Path, target: &Path) -> Result<(), String> {
     if target.exists() {
         return Err("Pasta de destino já existe".into());
     }
+    let mut files = 0usize;
+    let mut total = 0u64;
     for entry in WalkDir::new(source) {
         let entry = entry.map_err(|e| e.to_string())?;
         crate::storage_lock::reject_reparse(entry.path(), entry.file_type().is_dir())?;
@@ -125,6 +186,15 @@ pub fn copy_tree(source: &Path, target: &Path) -> Result<(), String> {
         if entry.file_type().is_dir() {
             io(fs::create_dir_all(out))?;
         } else if entry.file_type().is_file() {
+            files += 1;
+            let len = io(fs::metadata(entry.path()))?.len();
+            if files > MAX_TREE_FILES || len > MAX_TREE_FILE {
+                return Err("Configurações locais excedem os limites de tamanho".into());
+            }
+            total = total.saturating_add(len);
+            if total > MAX_TREE_TOTAL {
+                return Err("Configurações locais excedem o limite de tamanho".into());
+            }
             if let Some(parent) = out.parent() {
                 io(fs::create_dir_all(parent))?;
             }
@@ -241,6 +311,7 @@ pub async fn save(
         shared: None,
         author: prior.as_ref().and_then(|p| p.author.clone()),
         description: prior.as_ref().and_then(|p| p.description.clone()),
+        source_subject: session.subject.clone(),
     };
     let journal = SaveJournal {
         stage_id,
@@ -336,6 +407,27 @@ fn safe_recovery_path(path: &Path, directory: bool) -> Result<bool, String> {
 }
 pub(crate) fn recover_saves() -> Result<(), String> {
     recover_saves_at(&data_root()?)
+}
+
+/// Estado dos journals de salvamento para a interface. Um journal persistente
+/// após a recuperação automática indica um salvamento interrompido/ambíguo que
+/// precisa de atenção; os dados permanecem preservados.
+pub fn save_recovery_status() -> Result<serde_json::Value, String> {
+    let root = data_root()?;
+    let base = root.join("save-journal");
+    let mut pending = 0u32;
+    if base.is_dir() {
+        for entry in io(fs::read_dir(&base))? {
+            let entry = io(entry)?;
+            if entry.file_name().to_string_lossy().ends_with(".json") {
+                pending += 1;
+            }
+        }
+    }
+    Ok(serde_json::json!({
+        "state": if pending > 0 { "pending" } else { "none" },
+        "count": pending,
+    }))
 }
 fn recover_saves_at(root: &Path) -> Result<(), String> {
     let base = root.join("save-journal");
@@ -499,12 +591,21 @@ pub fn rename(id: &str, name: String) -> Result<Vec<Profile>, String> {
     save_index(&profiles)?;
     Ok(profiles)
 }
-pub fn emergency_backup(cloud: &str) -> Result<PathBuf, String> {
+pub fn emergency_backup(cloud: &str, subject: Option<&str>) -> Result<PathBuf, String> {
     let dir = data_root()?
         .join("backups")
         .join(Uuid::new_v4().to_string());
     io(fs::create_dir_all(&dir))?;
     io(fs::write(dir.join("cloud.txt"), cloud))?;
+    // Proveniência do backup para recuperação assistida (sem credenciais).
+    let meta = serde_json::json!({
+        "subject": subject,
+        "created_at": timestamp_now()?,
+    });
+    io(fs::write(
+        dir.join("meta.json"),
+        serde_json::to_vec_pretty(&meta).map_err(|e| e.to_string())?,
+    ))?;
     copy_tree(&config_root()?, &dir.join("Config"))?;
     Ok(dir)
 }
@@ -543,10 +644,26 @@ pub(crate) fn import_portable_at(
         shared: files.contains_key("raw/share.json").then_some(true),
         author: manifest.author.clone(),
         description: manifest.description.clone(),
+        source_subject: None,
     };
     let prepared = (|| {
         io(fs::create_dir_all(&stage))?;
         for (p, b) in files {
+            // Metadados do pacote (.pkn) já validados por `portable::inspect`: o
+            // manifesto é gravado em portable.json e settings/integrity são
+            // projeções derivadas — nunca viram arquivos do perfil.
+            if matches!(
+                p.as_str(),
+                "profile.json" | "settings.json" | "integrity.json" | "editor-draft.json"
+            ) {
+                continue;
+            }
+            // Defesa em profundidade: revalidar caminhos mesmo que o chamador
+            // já tenha validado (N07). Nenhum caminho absoluto, traversal ou
+            // caractere reservado chega ao disco.
+            if !safe_import_path(&p) {
+                return Err(format!("Arquivo não permitido: {p}"));
+            }
             if p.starts_with("assets/avatar.") {
                 io(fs::create_dir_all(stage.join("assets")))?;
                 io(fs::write(stage.join(&p), &b))?;
@@ -593,13 +710,255 @@ pub(crate) fn import_portable_at(
     Ok(item)
 }
 
-
-
-
-
 fn verify_capture(source: &Path, staged: &Path, before: &str, after: &str) -> Result<(), String> {
     if !crate::riot::cloud_equals(before, after) || file_map(source)? != file_map(staged)? {
         return Err("As configurações mudaram durante o salvamento. Tente novamente.".into());
     }
     Ok(())
+}
+
+/// Validação defensiva de caminhos recebidos na importação (defesa em
+/// profundidade sobre a whitelist do pacote .pkn — N07).
+fn safe_import_path(path: &str) -> bool {
+    !path.is_empty()
+        && path.len() <= 240
+        && !path.starts_with('/')
+        && !path.contains(':')
+        && !path.contains('\\')
+        && path.split('/').all(|part| {
+            !part.is_empty()
+                && part != "."
+                && part != ".."
+                && !part
+                    .chars()
+                    .any(|c| c.is_control() || "<>\"|?*".contains(c))
+        })
+        && (path.starts_with("raw/") || path.starts_with("assets/avatar."))
+}
+
+/// Arquivos locais relevantes para verificar se um perfil nativo corresponde
+/// ao estado atual: conta de origem + globais de vídeo, não a árvore inteira
+/// (logs/caches/outras contas não invalidam o match — F13).
+pub fn relevant_local_equal(
+    profile_config: &Path,
+    live_config: &Path,
+    profile_subject: Option<&str>,
+    live_subject: &str,
+) -> Result<bool, String> {
+    fn account_dir(root: &Path, subject: Option<&str>) -> Option<PathBuf> {
+        let mut dirs: Vec<PathBuf> = fs::read_dir(root)
+            .ok()?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| {
+                p.is_dir()
+                    && p.file_name()
+                        .and_then(|n| n.to_str())
+                        .map(|n| {
+                            n.len() >= 36
+                                && (n.len() == 36 || n.as_bytes().get(36) == Some(&b'-'))
+                        })
+                        .unwrap_or(false)
+            })
+            .collect();
+        if let Some(subject) = subject {
+            if let Some(found) = dirs.iter().find(|p| {
+                let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                name.get(..36)
+                    .map(|h| {
+                        h.eq_ignore_ascii_case(subject)
+                            && (name.len() == 36 || name.as_bytes().get(36) == Some(&b'-'))
+                    })
+                    .unwrap_or(false)
+            }) {
+                return Some(found.clone());
+            }
+        }
+        if dirs.len() == 1 {
+            dirs.pop()
+        } else {
+            None
+        }
+    }
+    let source_account = account_dir(profile_config, profile_subject);
+    let target_account = account_dir(live_config, Some(live_subject));
+    let mut pairs: Vec<(PathBuf, PathBuf)> = Vec::new();
+    if let (Some(source), Some(target)) = (&source_account, &target_account) {
+        for rel in [
+            "WindowsClient/GameUserSettings.ini",
+            "Windows/RiotUserSettings.ini",
+            "WindowsClient/BackupKeybinds.json",
+        ] {
+            pairs.push((source.join(rel), target.join(rel)));
+        }
+    }
+    for rel in [
+        "WindowsClient/GameUserSettings.ini",
+        "WindowsClient/Engine.ini",
+    ] {
+        pairs.push((profile_config.join(rel), live_config.join(rel)));
+    }
+    for (source, target) in pairs {
+        let (source_exists, target_exists) = (source.is_file(), target.is_file());
+        if !source_exists && !target_exists {
+            continue;
+        }
+        if source_exists != target_exists {
+            return Ok(false);
+        }
+        let source_bytes = io(fs::read(&source))?;
+        let target_bytes = io(fs::read(&target))?;
+        let is_ini = source
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("ini"))
+            .unwrap_or(false);
+        if is_ini {
+            // O merge normaliza EOL e reordena chaves protegidas do destino;
+            // comparação por bytes daria falso "partial" após aplicar perfil.
+            let source_text = String::from_utf8_lossy(&source_bytes);
+            let target_text = String::from_utf8_lossy(&target_bytes);
+            if !crate::portable_local::ini_semantic_matches(&source_text, &target_text) {
+                return Ok(false);
+            }
+        } else if source_bytes != target_bytes {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+
+    #[test]
+    fn relevant_local_equal_is_semantic_for_ini_and_case_insensitive_account() {
+        let tmp = TempDir::new("relevant-eq");
+        let subject = "AAAAAAAA-0000-4000-8000-000000000001";
+        let profile = tmp.path().join("profile");
+        let live = tmp.path().join("live");
+        let pacc = profile.join(format!("{}-ap", subject.to_lowercase()));
+        let lacc = live.join(format!("{}-ap", subject.to_lowercase()));
+        for dir in [&pacc.join("WindowsClient"), &lacc.join("WindowsClient"), &profile.join("WindowsClient"), &live.join("WindowsClient")] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        let profile_ini = "[S]\r\nMouseSensitivity=0.7\r\nPreferredMonitorID=MON-A\r\nLastUserConfirmedFullscreenMode=1\r\n";
+        let live_ini = "[S]\nPreferredMonitorID=MON-B\nMouseSensitivity=0.7\nLastUserConfirmedFullscreenMode=2\nExtra=1\n";
+        fs::write(pacc.join("WindowsClient/GameUserSettings.ini"), profile_ini).unwrap();
+        fs::write(lacc.join("WindowsClient/GameUserSettings.ini"), live_ini).unwrap();
+        fs::write(profile.join("WindowsClient/GameUserSettings.ini"), profile_ini).unwrap();
+        fs::write(live.join("WindowsClient/GameUserSettings.ini"), live_ini).unwrap();
+        assert!(relevant_local_equal(&profile, &live, Some(subject), subject).unwrap());
+        fs::write(lacc.join("WindowsClient/GameUserSettings.ini"), "[S]\nMouseSensitivity=0.3\n").unwrap();
+        assert!(!relevant_local_equal(&profile, &live, Some(subject), subject).unwrap());
+    }
+
+    use super::*;
+    use crate::testutil::TempDir;
+
+    #[test]
+    fn name_validation() {
+        assert!(validate_name("").is_err());
+        assert!(validate_name("  ").is_err());
+        assert!(validate_name(" nome").is_err());
+        assert!(validate_name(&"a".repeat(49)).is_err());
+        assert!(validate_name("a/b").is_err());
+        assert!(validate_name("a\u{0}b").is_err());
+        assert!(validate_name("Perfil válido").is_ok());
+        assert!(validate_name("Sandbox — Competitivo").is_ok());
+    }
+
+    #[test]
+    fn copy_tree_and_verify_integrity() {
+        let source = TempDir::new("src");
+        let target_parent = TempDir::new("dst");
+        fs::create_dir_all(source.path().join("WindowsClient")).unwrap();
+        let ini = source
+            .path()
+            .join("WindowsClient")
+            .join("GameUserSettings.ini");
+        fs::write(&ini, b"ResolutionSizeX=1920\n").unwrap();
+        let target = target_parent.path().join("copy");
+        copy_tree(source.path(), &target).unwrap();
+        verify_tree(source.path(), &target).unwrap();
+        fs::write(
+            target.join("WindowsClient").join("GameUserSettings.ini"),
+            b"ResolutionSizeX=1280\n",
+        )
+        .unwrap();
+        assert!(verify_tree(source.path(), &target).is_err());
+    }
+
+    #[test]
+    fn recover_clears_journal_when_new_state_committed() {
+        let root = TempDir::new("save");
+        let id = Uuid::new_v4().to_string();
+        let stage_id = Uuid::new_v4().to_string();
+        let next = Profile {
+            shared: None,
+            id: id.clone(),
+            name: "Novo".into(),
+            updated_at: timestamp_now().unwrap(),
+            portable: None,
+            author: None,
+            description: None,
+            source_subject: None,
+        };
+        fs::create_dir_all(root.path().join("save-journal")).unwrap();
+        let dest = root.path().join("profiles").join(&id);
+        fs::create_dir_all(&dest).unwrap();
+        fs::write(dest.join("cloud.txt"), b"x").unwrap();
+        fs::write(
+            root.path().join("index.json"),
+            serde_json::to_vec(&vec![next.clone()]).unwrap(),
+        )
+        .unwrap();
+        let journal = SaveJournal {
+            stage_id: stage_id.clone(),
+            history_id: None,
+            previous: None,
+            next: next.clone(),
+        };
+        write_save_journal(root.path(), &journal).unwrap();
+        let journal_path = root
+            .path()
+            .join("save-journal")
+            .join(format!("{stage_id}.json"));
+        assert!(journal_path.exists());
+        recover_saves_at(root.path()).unwrap();
+        assert!(!journal_path.exists());
+        assert!(dest.exists());
+    }
+
+    #[test]
+    fn recover_rejects_invalid_journal() {
+        let root = TempDir::new("save");
+        fs::create_dir_all(root.path().join("save-journal")).unwrap();
+        let id = Uuid::new_v4().to_string();
+        let profile = Profile {
+            shared: None,
+            id: id.clone(),
+            name: "X".into(),
+            updated_at: timestamp_now().unwrap(),
+            portable: None,
+            author: None,
+            description: None,
+            source_subject: None,
+        };
+        let stage_id = Uuid::new_v4().to_string();
+        // previous sem history_id viola a invariante. Grava direto para contornar
+        // a validação de write_save_journal e exercitar recover_saves_at.
+        let journal = SaveJournal {
+            stage_id: stage_id.clone(),
+            history_id: None,
+            previous: Some(profile.clone()),
+            next: profile,
+        };
+        let path = root
+            .path()
+            .join("save-journal")
+            .join(format!("{stage_id}.json"));
+        fs::write(&path, serde_json::to_vec(&journal).unwrap()).unwrap();
+        assert!(recover_saves_at(root.path()).is_err());
+        assert!(path.exists());
+    }
 }

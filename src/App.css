@@ -350,11 +350,14 @@
 /* pon//kan. brand: flat absolute black, neutral outlines, orange actions. */
 :root {
   --ponkan-orange: #ff8500;
+  /* Laranja para TEXTOS: tom mais escuro no tema claro (contraste AA sobre branco). */
+  --ponkan-accent-text: #b45309;
   --primary: var(--ponkan-orange);
   --primary-foreground: #000;
   --ring: #b85a00;
 }
 .dark {
+  --ponkan-accent-text: var(--ponkan-orange);
   --background: #000000;
   --foreground: #f5f5f5;
   --sidebar: #000000;
@@ -942,7 +945,7 @@ html:not(.dark) .ponkan-empty-state img {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 .ponkan-home-nav [data-slot="button"] {
@@ -1026,19 +1029,169 @@ html:not(.dark) .ponkan-empty-state img {
   left: 0;
   top: 0;
 }
-.ponkan-about {
-  display: flex;
+/* Sobre — interface aprovada (18/12/2026). */
+.ponkan-about-dialog {
+  width: min(450px, calc(100% - 32px));
+  max-width: 450px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 20px;
+  gap: 16px;
+  border-radius: var(--radius);
+}
+.ponkan-about-header {
+  position: relative;
+  display: grid;
+  gap: 6px;
+}
+.ponkan-about-dialog .ponkan-about-title {
+  gap: 9px;
+  padding-right: 27px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.ponkan-about-info {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 1.6px solid currentColor;
+  border-radius: 50%;
+  color: var(--ponkan-orange);
+  font: 600 12px/16px Arial, sans-serif;
+}
+.ponkan-about-close {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: color-mix(in srgb, var(--foreground) 85%, transparent);
+  cursor: pointer;
+}
+.ponkan-about-close:hover {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  color: var(--foreground);
+}
+.ponkan-about-close:focus-visible {
+  outline: 1px solid var(--ponkan-orange);
+  outline-offset: 2px;
+}
+.ponkan-about-close svg {
+  width: 16px;
+  height: 16px;
+}
+.ponkan-about-brand {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 2px 0 0;
+}
+.ponkan-about-brand img {
+  display: block;
+  width: 295px;
+  max-width: 90%;
+  height: auto;
+  object-fit: contain;
+}
+.ponkan-about-version {
+  display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  justify-content: center;
+  gap: 0;
+  line-height: 13px;
 }
-.ponkan-about img {
-  width: 210px;
-  height: auto;
-}
-.ponkan-about span {
+.ponkan-about-stage {
   font-size: 12px;
-  color: var(--muted-foreground);
+  font-weight: 600;
+  line-height: 13px;
+  color: #ff9a35;
+}
+html:not(.dark) .ponkan-about-stage {
+  color: var(--ponkan-accent-text);
+}
+.ponkan-about-number {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--foreground) 73%, transparent);
+}
+.ponkan-about-description-block {
+  margin: 0;
+  text-align: left;
+  font-size: 13px;
+  line-height: 21px;
+  color: color-mix(in srgb, var(--foreground) 79%, transparent);
+}
+.ponkan-about-description-block p {
+  margin: 0;
+}
+.ponkan-about-accent {
+  color: var(--ponkan-accent-text);
+  font-weight: 500;
+}
+.ponkan-about-legal {
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.ponkan-about-legal p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 19px;
+  color: color-mix(in srgb, var(--foreground) 67%, transparent);
+}
+.ponkan-about-legal p + p {
+  margin-top: 9px;
+}
+.ponkan-about-legal strong {
+  color: color-mix(in srgb, var(--foreground) 91%, transparent);
+  font-weight: 600;
+}
+.ponkan-about-footer {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  padding-top: 0;
+}
+.ponkan-about-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  text-decoration: none;
+}
+.ponkan-about-github:hover {
+  background: transparent;
+  color: var(--ponkan-accent-text);
+}
+.ponkan-about-github:focus-visible {
+  outline: 1px solid var(--ponkan-orange);
+  outline-offset: 2px;
+}
+.ponkan-about-github svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
 }
 
 /* Simplified home, preserving the reference composition and logo proportions. */
@@ -1148,6 +1301,7 @@ img {
   text-align: center;
   font-size: 25px;
   font-weight: 650;
+  color: var(--ponkan-accent-text);
 }
 .ponkan-page-frame {
   position: relative;
@@ -1159,7 +1313,8 @@ img {
 .ponkan-page-frame > .ponkan-home-back {
   position: absolute;
   top: 26px;
-  left: 28px;
+  /* Alinhada ao limite esquerdo da área de conteúdo (inclusive maximizada). */
+  left: max(28px, calc((100% - var(--ponkan-content-w, 1200px)) / 2));
   z-index: 20;
   width: 38px;
   height: 38px;
@@ -1561,4 +1716,1460 @@ img {
 }
 .ponkan-settings-trash-action[data-slot="button"] {
   min-height: 34px;
+}
+
+/* Modais: o conteúdo atrás fica dessaturado (blur e escurecimento existentes
+   preservados). Aplicado somente aos overlays de Dialog/AlertDialog. */
+.ponkan-dialog-backdrop {
+  -webkit-backdrop-filter: blur(4px) grayscale(1);
+  backdrop-filter: blur(4px) grayscale(1);
+}
+
+/* ---------------------------------------------------------------------------
+   LOJA — primeira versão visual (dados sintéticos de dev).
+   Referência: página PERFIS (cabeçalho, divisor, cards e diálogos existentes).
+   --------------------------------------------------------------------------- */
+.ponkan-store {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ponkan-store-header {
+  flex: none;
+  min-height: 50px;
+  padding-bottom: 16px;
+}
+.ponkan-store-account {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.ponkan-store-id {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ponkan-store-riot-id {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+.ponkan-store-copy {
+  color: var(--muted-foreground);
+}
+.ponkan-store-copy:hover {
+  color: var(--foreground);
+}
+.ponkan-store-dev {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  line-height: 1.2;
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 2px 5px;
+}
+.ponkan-store-balances {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
+}
+.ponkan-store-balance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--foreground);
+  cursor: default;
+}
+.ponkan-store-balance img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.ponkan-store-refresh {
+  color: var(--muted-foreground);
+}
+.ponkan-store-refresh:hover {
+  color: var(--foreground);
+}
+@keyframes ponkan-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ponkan-spin {
+  animation: ponkan-spin 0.7s linear infinite;
+}
+
+/* Abas + contagem regressiva. */
+.ponkan-store-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0 20px;
+  flex: none;
+}
+.ponkan-store-tablist {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ponkan-store-tab {
+  position: relative;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  /* Abas inativas em cinza neutro; a ativa ganha laranja, peso e sublinhado. */
+  color: var(--muted-foreground);
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+.ponkan-store-tab:hover {
+  color: var(--foreground);
+}
+.ponkan-store-tab.active {
+  color: var(--ponkan-accent-text);
+  font-weight: 700;
+}
+.ponkan-store-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ponkan-orange);
+}
+.ponkan-store-countdown {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ponkan-store-countdown-value {
+  color: var(--ponkan-accent-text);
+  font-weight: 700;
+}
+
+/* Conteúdo e grades. */
+.ponkan-store-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+/* A grade ocupa a altura útil restante, alinhada ao topo (sem grandes
+   espaços vazios antes dos produtos quando a janela está maximizada). */
+.ponkan-store-content > .ponkan-store-grid {
+  flex: 1;
+  align-content: start;
+}
+.ponkan-store-grid {
+  display: grid;
+  gap: 14px;
+}
+.ponkan-store-grid-daily {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ponkan-store-grid-accessories,
+.ponkan-store-grid-nightmarket {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Card de oferta (referência: cards de perfil). */
+.ponkan-store-card {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.ponkan-store-card:hover {
+  border-color: #3a3a3a;
+  background: var(--accent);
+}
+.ponkan-store-card:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.ponkan-store-card-media {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  background: var(--muted);
+}
+.ponkan-store-grid-daily .ponkan-store-card-media {
+  height: 118px;
+}
+.ponkan-store-grid-accessories .ponkan-store-card-media {
+  height: 108px;
+}
+.ponkan-store-grid-nightmarket .ponkan-store-card-media {
+  height: 96px;
+}
+.ponkan-store-card-media img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.ponkan-store-discount {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 3px;
+  background: var(--ponkan-orange);
+  color: #000;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  flex: none;
+}
+.ponkan-store-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 12px;
+}
+.ponkan-store-card-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.ponkan-store-card-title {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ponkan-store-rarity {
+  /* Ícone de raridade: canto superior esquerdo da imagem, ~24px (fluido). */
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  width: clamp(20px, 1.6vw, 28px);
+  height: clamp(20px, 1.6vw, 28px);
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
+}
+.ponkan-store-card-subtitle {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  flex: none;
+}
+.ponkan-store-card-price {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+.ponkan-store-price-current,
+.ponkan-store-price-original {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  /* Valor e unidade nunca quebram em linhas diferentes. */
+  white-space: nowrap;
+}
+.ponkan-store-price-current {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ponkan-accent-text);
+}
+.ponkan-store-price-current small {
+  font-size: 0.78em;
+  font-weight: 600;
+}
+.ponkan-store-price-current img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+.ponkan-store-price-original {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+.ponkan-store-price-original img {
+  width: 12px;
+  height: 12px;
+  object-fit: contain;
+  opacity: 0.7;
+}
+
+/* Estado vazio (Mercado Noturno indisponível). */
+.ponkan-store-empty {
+  flex: 1;
+  min-height: 260px;
+  justify-content: center;
+}
+.ponkan-store-empty [data-slot="empty-icon"] svg {
+  width: 40px;
+  height: 40px;
+}
+.ponkan-store-empty-moon {
+  color: var(--muted-foreground);
+  margin-bottom: 4px;
+}
+.ponkan-store-empty [data-slot="empty-title"] {
+  font-size: 17px;
+  font-weight: 500;
+}
+.ponkan-store-simulate {
+  align-self: center;
+  margin-top: 16px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.ponkan-store-simulate:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+/* Modal de detalhes. */
+.ponkan-store-dialog {
+  max-height: calc(100vh - 72px);
+  overflow-y: auto;
+}
+.ponkan-store-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.ponkan-store-dialog-media {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.ponkan-store-dialog-image {
+  width: 100%;
+  height: clamp(200px, 34vh, 320px);
+  object-fit: contain;
+  background: var(--muted);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.ponkan-store-variants {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ponkan-store-variant {
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+.ponkan-store-variant img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ponkan-store-variant:hover {
+  border-color: #3a3a3a;
+}
+.ponkan-store-variant.active {
+  border-color: var(--ponkan-orange);
+}
+.ponkan-store-dialog-info {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.ponkan-store-dialog-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ponkan-store-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+}
+.ponkan-store-chip img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+.ponkan-store-chip.muted {
+  color: var(--muted-foreground);
+}
+.ponkan-store-dialog-price {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 650;
+}
+.ponkan-store-dialog-price .ponkan-store-price-current img {
+  width: 18px;
+  height: 18px;
+}
+.ponkan-store-dialog-price .ponkan-store-price-original {
+  font-size: 14px;
+}
+/* Saldos: agrupamento compacto, valores alinhados à direita, número+unidade juntos. */
+.ponkan-store-dialog-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 13px;
+}
+.ponkan-store-dialog-balance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ponkan-store-dialog-balance-label {
+  color: var(--muted-foreground);
+}
+/* Rótulo da estimativa: sublinhado pontilhado discreto + tooltip explicativo. */
+.ponkan-store-dialog-balance-estimate {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.ponkan-store-dialog-balance-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ponkan-store-dialog-balance-value small {
+  font-size: 0.85em;
+  font-weight: 500;
+}
+.ponkan-store-dialog-balance-note {
+  font-size: 12px;
+  color: #f87171;
+}
+.ponkan-store-dialog-balance-value img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+.ponkan-store-dialog-balance:not(.insufficient) .ponkan-store-dialog-balance-value svg {
+  color: #4ade80;
+}
+.ponkan-store-dialog-balance.insufficient .ponkan-store-dialog-balance-value {
+  color: #f87171;
+}
+.ponkan-store-dialog-section h3 {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--muted-foreground);
+  margin-bottom: 8px;
+}
+.ponkan-store-dialog-section ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ponkan-store-dialog-section li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 13px;
+}
+.ponkan-store-dialog-section li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ponkan-orange);
+}
+.ponkan-store-dialog-promo {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+/* Modal adaptado ao tipo de cosmético. */
+.ponkan-store-dialog-skin .ponkan-store-dialog-image {
+  height: clamp(200px, 34vh, 340px);
+}
+@media (min-width: 640px) {
+  .ponkan-store-dialog-skin {
+    max-width: 880px;
+  }
+  .ponkan-store-dialog-card {
+    max-width: 680px;
+  }
+  .ponkan-store-dialog-compact {
+    max-width: 560px;
+  }
+}
+/* Compacto (chaveiro, spray): mídia à esquerda, infos à direita. */
+.ponkan-store-dialog-compact .ponkan-store-dialog-body {
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+}
+.ponkan-store-dialog-compact .ponkan-store-dialog-media {
+  align-items: center;
+}
+.ponkan-store-dialog-compact .ponkan-store-dialog-image {
+  width: 220px;
+  height: 220px;
+  object-fit: contain;
+  background: var(--muted);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+/* Cards de jogador: vertical (estreita), horizontal (larga) e avatar (quadrado). */
+.ponkan-store-dialog-compact .ponkan-store-dialog-image-horizontal,
+.ponkan-store-dialog-compact .ponkan-store-dialog-image-avatar {
+  width: 200px;
+  height: auto;
+  max-height: 200px;
+}
+.ponkan-store-dialog-compact .ponkan-store-dialog-image-horizontal {
+  aspect-ratio: 16 / 9;
+}
+.ponkan-store-dialog-compact .ponkan-store-dialog-image-avatar {
+  aspect-ratio: 1 / 1;
+}
+.ponkan-store-dialog-compact .ponkan-store-dialog-image-vertical {
+  width: 100px;
+  height: 200px;
+  padding: 6px;
+}
+/* Controle segmentado das vistas do card (Vertical / Horizontal / Avatar). */
+.ponkan-store-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.ponkan-store-segment {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 120ms ease, background 120ms ease;
+}
+.ponkan-store-segment:hover {
+  color: var(--foreground);
+}
+.ponkan-store-segment.active {
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.ponkan-store-segment:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.ponkan-store-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 8px 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--card);
+}
+.ponkan-store-chip.muted {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.ponkan-store-chip img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+.ponkan-store-variant-name {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+/* Níveis: lista vertical compacta, linhas de altura consistente (sem cards). */
+.ponkan-store-dialog-section .ponkan-store-levels {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.ponkan-store-dialog-section .ponkan-store-levels li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 13px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+}
+.ponkan-store-dialog-section .ponkan-store-levels li::before {
+  display: none;
+}
+.ponkan-store-dialog-section .ponkan-store-levels li.active {
+  background: var(--muted);
+  box-shadow: inset 2px 0 0 var(--ponkan-orange);
+}
+.ponkan-store-level-num {
+  flex: none;
+  width: 18px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.ponkan-store-dialog-section .ponkan-store-levels li.active .ponkan-store-level-num {
+  color: var(--ponkan-accent-text);
+}
+.ponkan-store-level-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--foreground);
+}
+.ponkan-store-level-video {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.ponkan-store-level-video:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.ponkan-store-level-video:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.ponkan-store-level-video[aria-pressed="true"] {
+  color: var(--ponkan-accent-text);
+}
+.ponkan-store-dialog-devnote {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+/* Título de jogador: prévia junto ao Riot ID. */
+.ponkan-store-title-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 14px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.ponkan-store-title-riot {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.ponkan-store-title-text {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+/* Título na grade: mesma prévia personalizada do modal (Riot ID + título),
+   adaptada às proporções do card, sem decoração artificial. */
+.ponkan-store-title-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.ponkan-store-title-preview-riot {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.ponkan-store-title-preview-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 760px) {
+  .ponkan-store-dialog-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ponkan-store-dialog-sections {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ponkan-store-grid-daily {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ponkan-store-grid-accessories,
+  .ponkan-store-grid-nightmarket {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Janela redimensionável: a área de conteúdo é centralizada; a Loja usa largura
+   fluida (1000px em 1060 de largura → 1360px em 1920) em vez do teto fixo. */
+.ponkan-page-frame {
+  --ponkan-content-w: 1200px;
+}
+.ponkan-page-frame:has(> .linear-main > .ponkan-store) {
+  --ponkan-content-w: clamp(1000px, 92vw, 1360px);
+}
+.linear-main.ponkan-page:not(.ponkan-home-page) {
+  padding-inline: max(28px, calc((100% - var(--ponkan-content-w, 1200px)) / 2));
+}
+.linear-main.ponkan-page:has(> .ponkan-store) {
+  display: flex;
+  flex-direction: column;
+}
+.linear-main.ponkan-page:has(> .ponkan-store) > .ponkan-store {
+  flex: 1 0 auto;
+}
+
+/* Proporções fluidas das grades da Loja conforme o tamanho da janela.
+   Mínimos preservados para caber sem rolagem em 1060×600; tetos limitam o
+   crescimento vertical em telas grandes (cards ~670×260 / 440×220 / 440×240
+   em 1920×1040), sem distribuir a altura disponível entre os cards. */
+.ponkan-store-grid {
+  gap: clamp(14px, 1.2vw, 20px);
+}
+.ponkan-store-grid-daily .ponkan-store-card-media {
+  height: clamp(105px, calc(24vh - 40px), 190px);
+}
+.ponkan-store-grid-accessories .ponkan-store-card-media {
+  height: clamp(100px, calc(24vh - 44px), 150px);
+}
+.ponkan-store-grid-nightmarket .ponkan-store-card-media {
+  height: clamp(88px, calc(24vh - 56px), 170px);
+}
+
+/* ---- Refinamento final da Loja: hierarquia, prévias e modais ---- */
+
+/* Cabeçalho do modal: título na cor principal, subtítulo complementar. */
+.ponkan-store-dialog-title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--foreground);
+  padding-right: 28px;
+}
+.ponkan-store-dialog-subtitle {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  margin-top: -8px;
+}
+
+/* Skins: quadro de prévia estável (16:9) — imagem e vídeo compartilham as
+   mesmas dimensões, sem salto ao alternar imagem ↔ demonstração. */
+.ponkan-store-dialog-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--muted);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.ponkan-store-dialog-frame .ponkan-store-dialog-image {
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+}
+.ponkan-store-dialog-frame .ponkan-store-dialog-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.ponkan-store-dialog-video {
+  position: relative;
+  width: 100%;
+  height: clamp(200px, 34vh, 320px);
+  background: var(--muted);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.ponkan-store-dialog-video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.ponkan-store-dialog-video-back {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  appearance: none;
+  border: 1px solid var(--border);
+  background: rgb(0 0 0 / 0.55);
+  color: #f5f5f5;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.ponkan-store-dialog-video-back:hover {
+  background: rgb(0 0 0 / 0.75);
+}
+
+/* Spray/chaveiro: arte sem fundo sólido atrás. */
+.ponkan-store-dialog-image-transparent {
+  background: transparent;
+}
+
+/* Demonstração: reproduzir na prévia + copiar o link oficial (botões do projeto). */
+.ponkan-store-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Card de jogador: modal intermediário, área de prévia estável entre formatos. */
+.ponkan-store-dialog-card .ponkan-store-dialog-body {
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
+}
+.ponkan-store-dialog-card .ponkan-store-dialog-media {
+  align-items: center;
+  justify-content: flex-start;
+}
+.ponkan-store-dialog-card-frame {
+  width: 100%;
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ponkan-store-dialog-card .ponkan-store-dialog-image {
+  background: var(--muted);
+  border-radius: var(--radius);
+  padding: 10px;
+  object-fit: contain;
+}
+.ponkan-store-dialog-card .ponkan-store-dialog-image-vertical {
+  width: 110px;
+  height: 220px;
+}
+.ponkan-store-dialog-card .ponkan-store-dialog-image-horizontal {
+  width: 240px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.ponkan-store-dialog-card .ponkan-store-dialog-image-avatar {
+  width: 200px;
+  height: 200px;
+  aspect-ratio: 1 / 1;
+}
+
+/* Nota única de dados fictícios (somente dev), no rodapé da Loja. */
+.ponkan-store-devnote {
+  flex: none;
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+/* ---- Loja real: carregamento e placeholder de arte ausente ---- */
+
+/* Consulta em andamento: spinner discreto + rótulo, centralizado na área. */
+.ponkan-store-loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+/* Arte ausente/quebrada no card: rótulo neutro no lugar de img vazio. */
+.ponkan-store-card-missing {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  text-align: center;
+  padding: 0 12px;
+}
+
+/* ── Revisão PERFIS 18/12/2026 (frontend) ─────────────────────────────── */
+
+/* A12/A14 — indicador de perfil ativo explicável: verde = match,
+   laranja = partial; demais estados são discretos e neutros. */
+.profile-status-dot[data-state="match"] {
+  background: #22c55e;
+}
+.profile-status-dot[data-state="partial"] {
+  background: var(--ponkan-orange);
+}
+.profile-status-dot[data-state="divergent"],
+.profile-status-dot[data-state="unknown"],
+.profile-status-dot[data-state="unavailable"] {
+  background: var(--muted-foreground);
+  opacity: 0.45;
+}
+.profile-status-dot[data-state="busy"] {
+  background: var(--muted-foreground);
+  animation: ponkan-status-pulse 1.2s ease-in-out infinite;
+}
+@keyframes ponkan-status-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-status-dot[data-state="busy"] {
+    animation: none;
+  }
+}
+
+/* A3/A16 — detalhes do escopo de aplicação (backup, resolução, avisos). */
+.ponkan-apply-details {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.ponkan-apply-warnings {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  color: var(--ponkan-accent-text);
+}
+
+/* A7/A8 — origem e inventário no preview de importação. */
+.ponkan-import-origin {
+  display: grid;
+  gap: 4px;
+}
+.ponkan-origin-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ponkan-accent-text);
+}
+.ponkan-import-origin p,
+.ponkan-import-inventory p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.ponkan-import-inventory {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.ponkan-import-inventory strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A10/A11 — escopo e aviso de publicidade no compartilhamento. */
+.ponkan-share-scope {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.ponkan-share-scope p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.ponkan-share-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ponkan-accent-text);
+}
+.ponkan-share-warning svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* N01/N02 — recuperação assistida. */
+.ponkan-recovery-status {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.ponkan-recovery-detail {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+  word-break: break-word;
+}
+
+/* ── Modais de PERFIS — implementação definitiva 18/12/2026 ───────────── */
+.ponkan-profile-modal {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 20px;
+  gap: 16px;
+  border-radius: var(--radius);
+}
+.ponkan-profile-modal [data-slot="dialog-header"],
+.ponkan-profile-modal [data-slot="alert-dialog-header"] {
+  gap: 8px;
+  place-items: start;
+  text-align: left;
+}
+.ponkan-profile-modal .ponkan-dialog-title {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.ponkan-profile-modal [data-slot="dialog-description"],
+.ponkan-profile-modal [data-slot="alert-dialog-description"] {
+  font-size: 13.5px;
+  line-height: 20px;
+  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+}
+.ponkan-modal-form {
+  display: grid;
+  gap: 16px;
+}
+.ponkan-modal-footer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: 8px;
+}
+.ponkan-modal-field {
+  display: grid;
+  gap: 6px;
+}
+.ponkan-modal-label {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.ponkan-modal-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+.ponkan-modal-input[data-slot="input"] {
+  height: 36px;
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+.ponkan-modal-input[data-slot="input"]:focus-visible {
+  border-color: var(--ponkan-orange);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ponkan-orange) 45%, transparent);
+}
+.ponkan-modal-textarea {
+  min-height: 80px;
+  width: 100%;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: transparent;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--foreground);
+  resize: vertical;
+  outline: none;
+}
+.ponkan-modal-textarea:focus-visible {
+  border-color: var(--ponkan-orange);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ponkan-orange) 45%, transparent);
+}
+/* Importação */
+.ponkan-import-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ponkan-import-title {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--foreground);
+  word-break: break-word;
+}
+.ponkan-import-format {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--ponkan-accent-text);
+}
+.ponkan-import-description {
+  margin: 0;
+  max-height: 120px;
+  overflow: auto;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--foreground);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+/* Ações verticais (compartilhar e recuperação) */
+.ponkan-share-options,
+.ponkan-recovery-actions {
+  display: grid;
+  gap: 8px;
+}
+.ponkan-action-option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--foreground) 4%, var(--popover));
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms,
+    border-color 140ms,
+    color 140ms;
+}
+.ponkan-action-option:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--popover));
+  border-color: var(--ponkan-orange);
+}
+.ponkan-action-option:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.ponkan-action-option:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ponkan-action-option.primary {
+  background: var(--ponkan-orange);
+  border-color: var(--ponkan-orange);
+  color: #111111;
+}
+.ponkan-action-option.primary:hover:not(:disabled) {
+  background: #ff9a35;
+  border-color: #ff9a35;
+}
+.ponkan-action-option svg {
+  flex: none;
+}
+.ponkan-action-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--muted-foreground);
+}
+.ponkan-action-option.primary .ponkan-action-icon {
+  color: #111111;
+}
+.ponkan-action-text {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.ponkan-action-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.ponkan-action-option.primary .ponkan-action-title {
+  font-weight: 600;
+}
+.ponkan-action-sub {
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.ponkan-action-option.primary .ponkan-action-sub {
+  color: #3a2308;
+  font-weight: 500;
+}
+.ponkan-privacy-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 17px;
+  color: var(--muted-foreground);
+}
+/* Código gerado */
+.ponkan-code-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  gap: 8px;
+  align-items: center;
+}
+.ponkan-code-row [data-slot="input"] {
+  height: 36px;
+  min-width: 0;
+  border-radius: var(--radius);
+  font-size: 14px;
+  background: color-mix(in srgb, var(--foreground) 3%, var(--popover));
+}
+.ponkan-code-row [data-slot="button"] {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--radius);
+}
+.ponkan-code-notice {
+  margin: 0;
+  font-size: 12px;
+  line-height: 19px;
+  color: color-mix(in srgb, var(--foreground) 82%, transparent);
+}
+.ponkan-code-notice strong {
+  color: var(--ponkan-accent-text);
+  font-weight: 600;
+}
+/* Recuperação */
+.ponkan-recovery-description > span {
+  display: block;
+}
+.ponkan-recovery-later {
+  display: flex;
+  justify-content: flex-end;
+}
+.ponkan-recovery-later [data-slot="button"] {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.ponkan-recovery-later [data-slot="button"]:hover {
+  color: var(--foreground);
+}
+.ponkan-recovery-blocked {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ponkan-accent-text);
+}
+.ponkan-recovery-help {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--foreground) 4%, var(--popover));
+  font-size: 13px;
+  line-height: 20px;
+}
+.ponkan-recovery-help h3 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.ponkan-recovery-steps {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ponkan-recovery-steps li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+.ponkan-step-number {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius);
+  background: var(--ponkan-orange);
+  color: #111111;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ponkan-step-title {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.ponkan-step-text {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+.ponkan-help-copy[data-slot="button"] {
+  width: 100%;
+  min-height: 34px;
+  justify-content: center;
+  font-weight: 500;
+}
+.ponkan-recovery-quarantine {
+  display: grid;
+  gap: 8px;
+}
+.ponkan-recovery-quarantine p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+.ponkan-quarantine-button[data-slot="button"] {
+  min-height: 34px;
+  justify-content: flex-start;
+  gap: 7px;
+  font-weight: 500;
+}
+/* Confirmação de manutenção */
+.ponkan-keep-description {
+  font-size: 14px;
+  line-height: 21px;
+  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+}
+.ponkan-keep-description strong {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+/* Indicador dev-only de ambiente (sandbox/live) na TitleBar. Em produção o selo
+   não é renderizado; a barra de título permanece inalterada. A barra é sempre
+   preta nos dois temas, por isso o neutro mistura --muted-foreground ao texto
+   da própria barra (#f5f5f5) para manter contraste no tema claro. */
+.ponkan-env-badge {
+  pointer-events: none;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--muted-foreground) 40%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--muted-foreground) 10%, transparent);
+  color: color-mix(in srgb, var(--muted-foreground) 72%, #f5f5f5);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  user-select: none;
+}
+.ponkan-env-badge.live {
+  border-color: color-mix(in srgb, var(--ponkan-orange) 60%, transparent);
+  background: color-mix(in srgb, var(--ponkan-orange) 14%, transparent);
+  color: var(--ponkan-orange);
 }

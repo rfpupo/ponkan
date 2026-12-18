@@ -293,10 +293,6 @@ const dictionary: Record<string, { en: string; es: string }> = {
   "Perfil exportado": { en: "Profile exported", es: "Perfil exportado" },
   "Autor (opcional)": { en: "Author (optional)", es: "Autor (opcional)" },
   "Descrição (opcional)": { en: "Description (optional)", es: "Descripción (opcional)" },
-  "Configurações portáteis aplicadas": {
-    en: "Portable settings applied",
-    es: "Configuración portátil aplicada",
-  },
   "Perfil importado, mas não foi possível salvar a imagem.": {
     en: "Profile imported, but the image could not be saved.",
     es: "Perfil importado, pero no se pudo guardar la imagen.",
@@ -336,6 +332,10 @@ const dictionary: Record<string, { en: string; es: string }> = {
   Perfis: {
     en: "Profiles",
     es: "Perfiles",
+  },
+  Loja: {
+    en: "Store",
+    es: "Tienda",
   },
   PERFIS: {
     en: "PROFILES",
@@ -766,6 +766,465 @@ const dictionary: Record<string, { en: string; es: string }> = {
   "Recuperação da nuvem falhou": {
     en: "Cloud recovery failed",
     es: "Error de recuperación de la nube",
+  },
+  // LOJA (interface sintética de dev)
+  "Diária": { en: "Daily", es: "Diaria" },
+  "Acessórios": { en: "Accessories", es: "Accesorios" },
+  "Mercado Noturno": { en: "Night Market", es: "Mercado Nocturno" },
+  "VALORANT Points": { en: "VALORANT Points", es: "VALORANT Points" },
+  "Radianite Points": { en: "Radianite Points", es: "Puntos Radianite" },
+  "Kingdom Credits": { en: "Kingdom Credits", es: "Créditos Kingdom" },
+  "Atualizar": { en: "Refresh", es: "Actualizar" },
+  "Ofertas atualizadas": { en: "Offers refreshed", es: "Ofertas actualizadas" },
+  "Edição Select": { en: "Select Edition", es: "Edición Select" },
+  "Edição Deluxe": { en: "Deluxe Edition", es: "Edición Deluxe" },
+  "Edição Premium": { en: "Premium Edition", es: "Edición Premium" },
+  "Edição Exclusive": { en: "Exclusive Edition", es: "Edición Exclusive" },
+  "Edição Ultra": { en: "Ultra Edition", es: "Edición Ultra" },
+  "Renova em": { en: "Refreshes in", es: "Se renueva en" },
+  "Termina em": { en: "Ends in", es: "Termina en" },
+  "Skin": { en: "Skin", es: "Skin" },
+  "Chaveiro": { en: "Gun Buddy", es: "Amuleto" },
+  "Spray": { en: "Spray", es: "Grafiti" },
+  "Card": { en: "Player Card", es: "Tarjeta" },
+  "Título": { en: "Title", es: "Título" },
+  "Variantes": { en: "Variants", es: "Variantes" },
+  "Vertical": { en: "Vertical", es: "Vertical" },
+  "Horizontal": { en: "Horizontal", es: "Horizontal" },
+  "Avatar": { en: "Avatar", es: "Avatar" },
+  "Origem": { en: "Origin", es: "Origen" },
+  "Coleção": { en: "Collection", es: "Colección" },
+  "Nível": { en: "Level", es: "Nivel" },
+  "Níveis e aprimoramentos": { en: "Levels & upgrades", es: "Niveles y mejoras" },
+  "Base": { en: "Base", es: "Base" },
+  "Efeitos visuais": { en: "Visual effects", es: "Efectos visuales" },
+  "Animação": { en: "Animation", es: "Animación" },
+  "Finalizador": { en: "Finisher", es: "Remate" },
+  "Contador de abates": { en: "Kill counter", es: "Contador de bajas" },
+  "Efeitos sonoros": { en: "Sound effects", es: "Efectos de sonido" },
+  "Saldo disponível": { en: "Available balance", es: "Saldo disponible" },
+  "Saldo insuficiente": { en: "Insufficient balance", es: "Saldo insuficiente" },
+  "Saldo após compra": { en: "Balance after purchase", es: "Saldo tras la compra" },
+  "Estimativa hipotética — nenhuma compra é realizada": { en: "Hypothetical estimate — no purchase is made", es: "Estimación hipotética: no se realiza ninguna compra" },
+  "Ver demonstração": { en: "Watch showcase", es: "Ver demostración" },
+  "Voltar à imagem": { en: "Back to image", es: "Volver a la imagen" },
+  "Não foi possível reproduzir a demonstração": { en: "Could not play the showcase", es: "No se pudo reproducir la demostración" },
+  "Link da demonstração copiado": { en: "Showcase link copied", es: "Enlace de demostración copiado" },
+  "Copia o link do vídeo oficial": { en: "Copies the official video link", es: "Copia el enlace del vídeo oficial" },
+  "Visualizações do card": { en: "Card views", es: "Vistas de la tarjeta" },
+  "Detalhes do item": { en: "Item details", es: "Detalles del artículo" },
+  "Não foi possível copiar o link": { en: "Could not copy the link", es: "No se pudo copiar el enlace" },
+  "Copiar Riot ID": { en: "Copy Riot ID", es: "Copiar Riot ID" },
+  Copiado: { en: "Copied", es: "Copiado" },
+  "Oferta do Mercado Noturno": { en: "Night Market offer", es: "Oferta del Mercado Nocturno" },
+  "Mercado Noturno indisponível": { en: "Night Market unavailable", es: "Mercado Nocturno no disponible" },
+  "O Mercado Noturno não está disponível no momento.": { en: "The Night Market is not available right now.", es: "El Mercado Nocturno no está disponible en este momento." },
+  "Carregando ofertas…": { en: "Loading offers…", es: "Cargando ofertas…" },
+  "Atualizando…": { en: "Refreshing…", es: "Actualizando…" },
+  "Não foi possível carregar a Loja": { en: "Could not load the Store", es: "No se pudo cargar la Tienda" },
+  "Falha na comunicação com a Loja": { en: "Store communication failure", es: "Fallo de comunicación con la Tienda" },
+  "Sessão indisponível": { en: "Session unavailable", es: "Sesión no disponible" },
+  "Falha na autenticação": { en: "Authentication failure", es: "Fallo de autenticación" },
+  "Resposta inesperada do serviço": { en: "Unexpected service response", es: "Respuesta inesperada del servicio" },
+  "Tentar novamente": { en: "Try again", es: "Reintentar" },
+  "Dados expirados": { en: "Data expired", es: "Datos caducados" },
+  "Ofertas expiradas": { en: "Offers expired", es: "Ofertas caducadas" },
+  "Atualize para ver as ofertas atuais.": { en: "Refresh to see the current offers.", es: "Actualiza para ver las ofertas actuales." },
+  "Item desconhecido": { en: "Unknown item", es: "Artículo desconocido" },
+  "Cosmético indisponível": { en: "Cosmetic unavailable", es: "Cosmético no disponible" },
+  "Região": { en: "Region", es: "Región" },
+  "Consulta real desativada neste ambiente.": { en: "Real queries are disabled in this environment.", es: "Las consultas reales están desactivadas en este entorno." },
+
+  // Revisão PERFIS 18/12/2026 — aplicação por origem (A3/A16)
+  "Restauração integral do backup na conta de origem. Os arquivos desta conta e os arquivos globais serão restaurados; outras contas não são afetadas.": {
+    en: "Full backup restore on the source account. This account's files and the global files will be restored; other accounts are not affected.",
+    es: "Restauración integral de la copia de seguridad en la cuenta de origen. Se restaurarán los archivos de esta cuenta y los archivos globales; las demás cuentas no se ven afectadas.",
+  },
+  "Este perfil foi capturado em outra conta. A aplicação será uma transferência mesclada: as configurações portáteis são mescladas e os dados específicos desta máquina e conta são preservados.": {
+    en: "This profile was captured on another account. Applying it is a merged transfer: portable settings are merged and this machine's and account's specific data are preserved.",
+    es: "Este perfil se capturó en otra cuenta. La aplicación será una transferencia combinada: se combinan las configuraciones portátiles y se preservan los datos específicos de esta máquina y cuenta.",
+  },
+  "Este perfil veio de um código compartilhado. Aplica apenas o subconjunto compartilhável de configurações; resolução e modo de exibição não são incluídos e permanecem como estão.": {
+    en: "This profile came from a shared code. It applies only the shareable subset of settings; resolution and display mode are not included and stay as they are.",
+    es: "Este perfil proviene de un código compartido. Aplica solo el subconjunto compartible de configuraciones; la resolución y el modo de pantalla no se incluyen y permanecen como están.",
+  },
+  "Um backup das configurações atuais será criado automaticamente antes de aplicar.": {
+    en: "A backup of the current settings will be created automatically before applying.",
+    es: "Se creará automáticamente una copia de seguridad de las configuraciones actuales antes de aplicar.",
+  },
+  "Nenhum backup permanente será criado antes de aplicar.": {
+    en: "No permanent backup will be created before applying.",
+    es: "No se creará ninguna copia de seguridad permanente antes de aplicar.",
+  },
+  "Resolução incluída:": { en: "Included resolution:", es: "Resolución incluida:" },
+  "Inclui resolução e modo de exibição da máquina de origem.": {
+    en: "Includes the source machine's resolution and display mode.",
+    es: "Incluye la resolución y el modo de pantalla de la máquina de origen.",
+  },
+
+  // Revisão PERFIS — preview de importação rico (A7/A8)
+  "Código compartilhado": { en: "Shared code", es: "Código compartido" },
+  "Arquivo .pkn": { en: ".pkn file", es: "Archivo .pkn" },
+  "Subconjunto de configurações; resolução e modo de exibição não são incluídos.": {
+    en: "Subset of settings; resolution and display mode are not included.",
+    es: "Subconjunto de configuraciones; la resolución y el modo de pantalla no se incluyen.",
+  },
+  "Configurações incluídas": { en: "Included settings", es: "Configuraciones incluidas" },
+  "campos de nuvem": { en: "cloud fields", es: "campos de nube" },
+  "campos de vídeo": { en: "video fields", es: "campos de vídeo" },
+  Categorias: { en: "Categories", es: "Categorías" },
+  Mira: { en: "Crosshair", es: "Mira" },
+  Áudio: { en: "Audio", es: "Audio" },
+  Vídeo: { en: "Video", es: "Vídeo" },
+  Controles: { en: "Controls", es: "Controles" },
+  "Inclui atalhos de teclado": { en: "Includes keyboard bindings", es: "Incluye atajos de teclado" },
+  Resolução: { en: "Resolution", es: "Resolución" },
+  "Modo de exibição": { en: "Display mode", es: "Modo de pantalla" },
+  "Tela cheia": { en: "Fullscreen", es: "Pantalla completa" },
+  "Tela cheia em janela": { en: "Windowed fullscreen", es: "Pantalla completa en ventana" },
+  Janela: { en: "Windowed", es: "Ventana" },
+  "Campos excluídos": { en: "Excluded fields", es: "Campos excluidos" },
+  "Perfil semelhante": { en: "Similar profile", es: "Perfil similar" },
+  "Será criada uma cópia independente.": {
+    en: "An independent copy will be created.",
+    es: "Se creará una copia independiente.",
+  },
+
+  // Revisão PERFIS — compartilhamento transparente (A10/A11)
+  "O link do is.gd é público e permanente: qualquer pessoa com o código pode acessar as configurações. Não há criptografia nem expiração.": {
+    en: "The is.gd link is public and permanent: anyone with the code can access the settings. There is no encryption or expiration.",
+    es: "El enlace de is.gd es público y permanente: cualquier persona con el código puede acceder a las configuraciones. No hay cifrado ni caducidad.",
+  },
+  "Copiar código offline": { en: "Copy offline code", es: "Copiar código sin conexión" },
+  "Código offline copiado": { en: "Offline code copied", es: "Código sin conexión copiado" },
+  "Copia o código completo sem usar a internet.": {
+    en: "Copies the full code without using the internet.",
+    es: "Copia el código completo sin usar internet.",
+  },
+  "Publica o código no is.gd (link público e permanente).": {
+    en: "Publishes the code on is.gd (public, permanent link).",
+    es: "Publica el código en is.gd (enlace público y permanente).",
+  },
+  "Resolução e modo de exibição nunca são incluídos.": {
+    en: "Resolution and display mode are never included.",
+    es: "La resolución y el modo de pantalla nunca se incluyen.",
+  },
+  "Link público e permanente. Compartilhe apenas com pessoas de confiança.": {
+    en: "Public, permanent link. Share only with people you trust.",
+    es: "Enlace público y permanente. Comparte solo con personas de confianza.",
+  },
+
+  // Revisão PERFIS — recuperação assistida (N01/N02)
+  "Recuperação de aplicação": { en: "Apply recovery", es: "Recuperación de aplicación" },
+  "A aplicação foi interrompida antes de substituir as configurações. O backup anterior pode ser restaurado.": {
+    en: "The apply was interrupted before replacing the settings. The previous backup can be restored.",
+    es: "La aplicación se interrumpió antes de reemplazar las configuraciones. Se puede restaurar la copia de seguridad anterior.",
+  },
+  "A aplicação foi interrompida após gravar as novas configurações. A aplicação pode ser concluída com segurança.": {
+    en: "The apply was interrupted after writing the new settings. The apply can be completed safely.",
+    es: "La aplicación se interrumpió después de escribir las nuevas configuraciones. La aplicación puede completarse de forma segura.",
+  },
+  "A aplicação foi interrompida e o estado não pôde ser determinado com segurança. Escolha uma ação; nada será apagado automaticamente.": {
+    en: "The apply was interrupted and the state could not be determined safely. Choose an action; nothing will be deleted automatically.",
+    es: "La aplicación se interrumpió y el estado no pudo determinarse con seguridad. Elige una acción; nada se borrará automáticamente.",
+  },
+  "O registro de recuperação está inválido. Os dados preservados podem ser colocados em quarentena; nada será apagado.": {
+    en: "The recovery record is invalid. The preserved data can be quarantined; nothing will be deleted.",
+    es: "El registro de recuperación no es válido. Los datos preservados pueden ponerse en cuarentena; nada se borrará.",
+  },
+  "Configurações locais": { en: "Local settings", es: "Configuraciones locales" },
+  presentes: { en: "present", es: "presentes" },
+  ausentes: { en: "missing", es: "ausentes" },
+  Backup: { en: "Backup", es: "Copia de seguridad" },
+  disponível: { en: "available", es: "disponible" },
+  indisponível: { en: "unavailable", es: "no disponible" },
+  "Restaurar backup anterior": { en: "Restore previous backup", es: "Restaurar copia anterior" },
+  "Concluir aplicação": { en: "Complete apply", es: "Completar aplicación" },
+  "Colocar em quarentena": { en: "Quarantine", es: "Poner en cuarentena" },
+  "Mais tarde": { en: "Later", es: "Más tarde" },
+  "Recuperação concluída": { en: "Recovery completed", es: "Recuperación completada" },
+  "O registro inválido e os dados associados serão movidos para uma pasta de quarentena. Nada será apagado; os dados são preservados.": {
+    en: "The invalid record and associated data will be moved to a quarantine folder. Nothing will be deleted; the data is preserved.",
+    es: "El registro no válido y los datos asociados se moverán a una carpeta de cuarentena. Nada se borrará; los datos se preservan.",
+  },
+  "Confirmar quarentena": { en: "Confirm quarantine", es: "Confirmar cuarentena" },
+
+  // Revisão PERFIS — indicador de perfil ativo (A12/A14)
+  "A nuvem corresponde ao perfil, mas os arquivos locais divergem.": {
+    en: "The cloud matches the profile, but the local files differ.",
+    es: "La nube coincide con el perfil, pero los archivos locales difieren.",
+  },
+  "As configurações atuais não correspondem ao perfil.": {
+    en: "The current settings do not match the profile.",
+    es: "Las configuraciones actuales no coinciden con el perfil.",
+  },
+  "Não foi possível verificar este perfil.": {
+    en: "This profile could not be verified.",
+    es: "No se pudo verificar este perfil.",
+  },
+  "Verificação indisponível: jogo aberto ou sessão Riot indisponível.": {
+    en: "Verification unavailable: game running or Riot session unavailable.",
+    es: "Verificación no disponible: juego abierto o sesión de Riot no disponible.",
+  },
+  "Operação em andamento.": { en: "Operation in progress.", es: "Operación en curso." },
+
+  // Revisão PERFIS — avatar resiliente (A6)
+  "Não foi possível salvar a imagem: o armazenamento local está cheio.": {
+    en: "Could not save the image: local storage is full.",
+    es: "No se pudo guardar la imagen: el almacenamiento local está lleno.",
+  },
+
+  // Modais de PERFIS — implementação definitiva (18/12/2026)
+  "Suas configurações serão atualizadas com as deste perfil.": {
+    en: "Your settings will be updated with this profile's settings.",
+    es: "Tus configuraciones se actualizarán con las de este perfil.",
+  },
+  Descrição: { en: "Description", es: "Descripción" },
+  "Gerar link": { en: "Generate link", es: "Generar enlace" },
+  "Público · Não expira": { en: "Public · Never expires", es: "Público · No caduca" },
+  "Mais completo, salvo no computador": {
+    en: "More complete, saved to this computer",
+    es: "Más completo, guardado en este equipo",
+  },
+  "Sem publicar na internet": {
+    en: "Without publishing to the internet",
+    es: "Sin publicar en internet",
+  },
+  "O link gerado é público e não expira. Compartilhe apenas com pessoas de confiança.": {
+    en: "The generated link is public and never expires. Share it only with people you trust.",
+    es: "El enlace generado es público y no caduca. Compártelo solo con personas de confianza.",
+  },
+  "Compartilhe seu perfil": { en: "Share your profile", es: "Comparte tu perfil" },
+  "Não inclui:": { en: "Does not include:", es: "No incluye:" },
+  "resolução, modo de exibição, monitor, taxa de atualização e atalhos personalizados.": {
+    en: "resolution, display mode, monitor, refresh rate and custom key bindings.",
+    es: "resolución, modo de pantalla, monitor, frecuencia de actualización y atajos personalizados.",
+  },
+  "Recuperar configurações": { en: "Recover settings", es: "Recuperar configuraciones" },
+  "A aplicação do perfil foi interrompida.": {
+    en: "Applying the profile was interrupted.",
+    es: "La aplicación del perfil se interrumpió.",
+  },
+  "Escolha quais configurações deseja manter.": {
+    en: "Choose which settings you want to keep.",
+    es: "Elige qué configuraciones deseas conservar.",
+  },
+  "Restaurar configurações anteriores": {
+    en: "Restore previous settings",
+    es: "Restaurar configuraciones anteriores",
+  },
+  "Voltar às configurações de antes da aplicação.": {
+    en: "Go back to the settings from before applying.",
+    es: "Volver a las configuraciones de antes de la aplicación.",
+  },
+  "Manter configurações atuais": {
+    en: "Keep current settings",
+    es: "Mantener configuraciones actuales",
+  },
+  "Continuar com as configurações que estão no jogo.": {
+    en: "Continue with the settings currently in the game.",
+    es: "Continuar con las configuraciones que están en el juego.",
+  },
+  "Finalizar a aplicação com as configurações já gravadas.": {
+    en: "Finish applying with the settings already written.",
+    es: "Finalizar la aplicación con las configuraciones ya guardadas.",
+  },
+  "Recuperação pendente": { en: "Recovery pending", es: "Recuperación pendiente" },
+  "Não foi possível recuperar suas configurações.": {
+    en: "Your settings could not be recovered.",
+    es: "No se pudieron recuperar tus configuraciones.",
+  },
+  "Tente novamente para voltar a usar seus perfis.": {
+    en: "Try again to use your profiles again.",
+    es: "Inténtalo de nuevo para volver a usar tus perfiles.",
+  },
+  "Verificar se a recuperação já pode ser concluída.": {
+    en: "Check whether recovery can be completed now.",
+    es: "Comprobar si la recuperación ya se puede completar.",
+  },
+  "Como resolver?": { en: "How to fix it?", es: "¿Cómo resolverlo?" },
+  "Veja o que fazer se o problema continuar.": {
+    en: "See what to do if the problem continues.",
+    es: "Mira qué hacer si el problema continúa.",
+  },
+  "Como voltar a usar seus perfis": {
+    en: "How to use your profiles again",
+    es: "Cómo volver a usar tus perfiles",
+  },
+  "Feche o VALORANT": { en: "Close VALORANT", es: "Cierra VALORANT" },
+  "Mantenha o Riot Client aberto e conectado.": {
+    en: "Keep the Riot Client open and signed in.",
+    es: "Mantén el Riot Client abierto y conectado.",
+  },
+  "Clique em Tentar novamente": {
+    en: "Click Try again",
+    es: "Haz clic en Reintentar",
+  },
+  "O app vai verificar suas configurações.": {
+    en: "The app will check your settings.",
+    es: "La app comprobará tus configuraciones.",
+  },
+  "Se ainda não funcionar": {
+    en: "If it still does not work",
+    es: "Si todavía no funciona",
+  },
+  "Copie as informações do erro para pedir ajuda.": {
+    en: "Copy the error details to ask for help.",
+    es: "Copia la información del error para pedir ayuda.",
+  },
+  "Copiar informações do erro": {
+    en: "Copy error details",
+    es: "Copiar información del error",
+  },
+  "Informações copiadas": { en: "Details copied", es: "Información copiada" },
+  "Ainda não foi possível: o VALORANT está aberto.": {
+    en: "Not possible yet: VALORANT is open.",
+    es: "Aún no se pudo: VALORANT está abierto.",
+  },
+  "Ainda não foi possível: não foi possível conectar ao Riot Client.": {
+    en: "Not possible yet: could not connect to the Riot Client.",
+    es: "Aún no se pudo: no se pudo conectar al Riot Client.",
+  },
+  "Ainda não foi possível: a conta Riot mudou depois da interrupção.": {
+    en: "Not possible yet: the Riot account changed after the interruption.",
+    es: "Aún no se pudo: la cuenta de Riot cambió después de la interrupción.",
+  },
+  "Ainda não foi possível verificar as configurações na nuvem.": {
+    en: "Could not check the settings in the cloud yet.",
+    es: "Aún no se pudieron verificar las configuraciones en la nube.",
+  },
+  "Ainda não foi possível: as configurações do jogo mudaram depois da interrupção.": {
+    en: "Not possible yet: the game settings changed after the interruption.",
+    es: "Aún no se pudo: las configuraciones del juego cambiaron después de la interrupción.",
+  },
+  "Ainda não foi possível: a nuvem está em um estado diferente do esperado.": {
+    en: "Not possible yet: the cloud is in an unexpected state.",
+    es: "Aún no se pudo: la nube está en un estado diferente al esperado.",
+  },
+  "Ainda não foi possível concluir a verificação. Tente novamente.": {
+    en: "Could not complete the check yet. Try again.",
+    es: "Aún no se pudo completar la verificación. Inténtalo de nuevo.",
+  },
+  "Guardar dados em quarentena": {
+    en: "Store recovery data in quarantine",
+    es: "Guardar datos en cuarentena",
+  },
+  "Se nada funcionar, guarde os dados da recuperação em quarentena. As configurações atuais do jogo não são alteradas.":
+    {
+      en: "If nothing works, store the recovery data in quarantine. The current game settings are not changed.",
+      es: "Si nada funciona, guarda los datos de recuperación en cuarentena. Las configuraciones actuales del juego no se modifican.",
+    },
+  "Guardar dados em quarentena?": {
+    en: "Store recovery data in quarantine?",
+    es: "¿Guardar datos en cuarentena?",
+  },
+  "Os dados da recuperação serão movidos para uma pasta separada e mantidos. As configurações atuais do jogo não serão alteradas.":
+    {
+      en: "Recovery data will be moved to a separate folder and kept. The current game settings will not be changed.",
+      es: "Los datos de recuperación se moverán a una carpeta separada y se conservarán. Las configuraciones actuales del juego no se modificarán.",
+    },
+  "Guardar em quarentena": { en: "Store in quarantine", es: "Guardar en cuarentena" },
+  "As configurações atuais do jogo não foram encontradas.": {
+    en: "The current game settings could not be found.",
+    es: "No se encontraron las configuraciones actuales del juego.",
+  },
+  "A nuvem não está coerente com as configurações que estão no jogo. Tente novamente ou restaure as configurações anteriores.": {
+    en: "The cloud does not match the settings currently in the game. Try again or restore the previous settings.",
+    es: "La nube no coincide con las configuraciones que están en el juego. Inténtalo de nuevo o restaura las configuraciones anteriores.",
+  },
+  "As configurações do jogo mudaram depois da interrupção e não puderam ser confirmadas com segurança.": {
+    en: "The game settings changed after the interruption and could not be confirmed safely.",
+    es: "Las configuraciones del juego cambiaron después de la interrupción y no pudieron confirmarse con seguridad.",
+  },
+  "A nuvem não está no estado esperado para esta recuperação. Reaplique o perfil desejado ou coloque em quarentena.": {
+    en: "The cloud is not in the expected state for this recovery. Reapply the desired profile or store the data in quarantine.",
+    es: "La nube no está en el estado esperado para esta recuperación. Vuelve a aplicar el perfil deseado o guarda los datos en cuarentena.",
+  },
+  "Manter configurações atuais?": {
+    en: "Keep current settings?",
+    es: "¿Mantener configuraciones actuales?",
+  },
+  Suas: { en: "Your", es: "Tus" },
+  "configurações atuais": { en: "current settings", es: "configuraciones actuales" },
+  "serão mantidas. Os": { en: "will be kept. The", es: "se mantendrán. Los" },
+  "dados da recuperação": { en: "recovery data", es: "datos de recuperación" },
+  "ficarão guardados.": { en: "will be kept.", es: "se conservarán." },
+  Manter: { en: "Keep", es: "Mantener" },
+
+  // Modal Sobre aprovado (18/12/2026)
+  "Ponkan é": { en: "Ponkan is", es: "Ponkan es" },
+  "gratuito e de código aberto": {
+    en: "free and open source",
+    es: "gratuito y de código abierto",
+  },
+  ". Salve, aplique e compartilhe perfis de configuração do VALORANT e consulte as ofertas da sua loja.": {
+    en: ". Save, apply and share VALORANT configuration profiles and browse the offers in your store.",
+    es: ". Guarda, aplica y comparte perfiles de configuración de VALORANT y consulta las ofertas de tu tienda.",
+  },
+  "Este é um": { en: "This is an", es: "Este es un" },
+  "projeto independente": {
+    en: "independent project",
+    es: "proyecto independiente",
+  },
+  "sem endosso da Riot Games": {
+    en: "not endorsed by Riot Games",
+    es: "sin el respaldo de Riot Games",
+  },
+  "Não representa as opiniões da empresa nem das pessoas oficialmente envolvidas na produção ou administração de suas propriedades.": {
+    en: "It does not represent the opinions of the company or of the people officially involved in producing or administering its properties.",
+    es: "No representa las opiniones de la empresa ni de las personas oficialmente involucradas en la producción o administración de sus propiedades.",
+  },
+  " e demais propriedades associadas são marcas comerciais ou registradas da Riot Games, Inc.": {
+    en: " and other associated properties are trademarks or registered trademarks of Riot Games, Inc.",
+    es: " y otras propiedades asociadas son marcas comerciales o registradas de Riot Games, Inc.",
+  },
+  "Abrir repositório no GitHub": {
+    en: "Open repository on GitHub",
+    es: "Abrir repositorio en GitHub",
+  },
+  "Não foi possível abrir o navegador": {
+    en: "Could not open the browser",
+    es: "No se pudo abrir el navegador",
+  },
+  "Ambiente de desenvolvimento: sandbox": {
+    en: "Development environment: sandbox",
+    es: "Entorno de desarrollo: sandbox",
+  },
+  "Ambiente de desenvolvimento: live": {
+    en: "Development environment: live",
+    es: "Entorno de desarrollo: live",
+  },
+  "Perfil de outra conta: as configurações são transferidas sem substituir os arquivos de outras contas.": {
+    en: "Profile from another account: settings are transferred without replacing other accounts' files.",
+    es: "Perfil de otra cuenta: la configuración se transfiere sin reemplazar los archivos de otras cuentas.",
+  },
+  "Perfil nativo legado sem conta de origem registrada; a restauração é escopada à conta atual.": {
+    en: "Legacy native profile without a recorded source account; restore is scoped to the current account.",
+    es: "Perfil nativo heredado sin cuenta de origen registrada; la restauración se limita a la cuenta actual.",
+  },
+  "Perfil nativo legado sem conta de origem registrada; as configurações são transferidas de forma mesclada, sem substituir os arquivos de outras contas.": {
+    en: "Legacy native profile without a recorded source account; settings are transferred as a merge, without replacing other accounts' files.",
+    es: "Perfil nativo heredado sin cuenta de origen registrada; la configuración se transfiere de forma combinada, sin reemplazar los archivos de otras cuentas.",
+  },
+  "Não foi possível confirmar a conta atual. Abra o VALORANT nesta conta para uma restauração integral.": {
+    en: "The current account could not be confirmed. Open VALORANT on this account for a full restore.",
+    es: "No se pudo confirmar la cuenta actual. Abre VALORANT en esta cuenta para una restauración completa.",
+  },
+  "Perfil recebido por código: resolução, modo de tela e monitor não são transferidos.": {
+    en: "Profile received by code: resolution, display mode and monitor are not transferred.",
+    es: "Perfil recibido por código: la resolución, el modo de pantalla y el monitor no se transfieren.",
+  },
+  "Não foi possível ler este perfil.": {
+    en: "This profile could not be read.",
+    es: "No se pudo leer este perfil.",
+  },
+  "Verificação indisponível. Abra o VALORANT nesta conta para comparar.": {
+    en: "Check unavailable. Open VALORANT on this account to compare.",
+    es: "Verificación no disponible. Abre VALORANT en esta cuenta para comparar.",
+  },
+  "As configurações atuais diferem deste perfil.": {
+    en: "Current settings differ from this profile.",
+    es: "La configuración actual difiere de este perfil.",
   },
 };
 export function readLanguage(): Language {

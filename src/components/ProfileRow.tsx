@@ -23,13 +23,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { Profile } from "../types";
+import type { MatchState, Profile } from "../types";
+
+/** Rótulos discretos quando o backend não trouxe reason (A12/A14). */
+const matchFallback: Record<MatchState, string> = {
+  match: "Configurações atuais correspondem ao perfil",
+  partial: "A nuvem corresponde ao perfil, mas os arquivos locais divergem.",
+  divergent: "As configurações atuais não correspondem ao perfil.",
+  unknown: "Não foi possível verificar este perfil.",
+  unavailable: "Verificação indisponível: jogo aberto ou sessão Riot indisponível.",
+  busy: "Operação em andamento.",
+};
 
 type Props = {
   profile: Profile;
   t: (key: string) => string;
   favorite: boolean;
-  matching: boolean;
+  /** null = sem indicador (importado/compartilhado ou ainda não verificado). */
+  matchState: MatchState | null;
+  matchReason?: string | null;
   avatar?: string;
   busy: boolean;
   operationKind: "load" | "save" | null;
@@ -48,7 +60,8 @@ export function ProfileRow({
   profile,
   t,
   favorite,
-  matching,
+  matchState,
+  matchReason,
   avatar,
   busy,
   operationKind,
@@ -62,6 +75,14 @@ export function ProfileRow({
   onShare,
   onDelete,
 }: Props) {
+  const statusLabel =
+    matchState === "match"
+      ? t("Perfil atual confirmado")
+      : matchReason || (matchState ? t(matchFallback[matchState]) : "");
+  const statusTitle =
+    matchState === "match"
+      ? t("Configurações atuais correspondem ao perfil")
+      : statusLabel;
   return (
     <Item
       variant="outline"
@@ -71,12 +92,13 @@ export function ProfileRow({
       data-favorite={favorite}
     >
       <span className="profile-status-slot">
-        {matching && (
+        {matchState && (
           <span
             className="profile-status-dot"
+            data-state={matchState}
             role="img"
-            aria-label={t("Perfil atual confirmado")}
-            title={t("Configurações atuais correspondem ao perfil")}
+            aria-label={statusLabel}
+            title={statusTitle}
           />
         )}
       </span>
@@ -127,7 +149,7 @@ export function ProfileRow({
         >
           {operationKind === "save" ? (
             <LoaderCircle size={16} className="ponkan-spin" />
-          ) : matching ? (
+          ) : matchState === "match" ? (
             <SaveCheck
               size={16}
               className="ponkan-feedback"

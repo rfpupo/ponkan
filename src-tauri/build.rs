@@ -2,6 +2,7 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "list_profiles",
+            "dev_environment",
             "save_profile",
             "apply_profile",
             "matching_profiles",
@@ -11,6 +12,8 @@ fn main() {
             "restore_trash",
             "purge_trash",
             "generate_share_code",
+            "share_payload",
+            "open_github",
             "clipboard_read_text",
             "clipboard_write_text",
             "import_share_code",
@@ -22,6 +25,14 @@ fn main() {
             "cancel_pkn",
             "desktop_preferences",
             "update_desktop_preference",
+            "store_snapshot",
+            "apply_preview",
+            "share_preview",
+            "apply_recovery_status",
+            "resolve_apply_recovery",
+            "retry_apply_recovery",
+            "save_recovery_status",
+            "recover_save_profiles",
         ]),
     ))
     .expect("Failed to build Ponkan command permissions");

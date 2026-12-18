@@ -14,17 +14,15 @@
     "windows": [
       {
         "title": "pon//kan.",
-        "width": 1060,
-        "height": 600,
+        "width": 1280,
+        "height": 800,
         "minWidth": 1060,
         "minHeight": 600,
         "center": true,
         "decorations": false,
-        "resizable": false,
-        "maximizable": false,
+        "resizable": true,
+        "maximizable": true,
         "fullscreen": false,
-        "maxWidth": 1060,
-        "maxHeight": 600,
         "visible": false
       }
     ],
@@ -34,8 +32,9 @@
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
         "font-src": "'self' data:",
-        "img-src": "'self' data: blob:",
-        "connect-src": "'self' ipc: http://ipc.localhost data: blob:",
+        "img-src": "'self' data: blob: https://media.valorant-api.com",
+        "connect-src": "'self' ipc: http://ipc.localhost data: blob: https://valorant-api.com",
+        "media-src": "'self' https://valorant.dyn.riotcdn.net",
         "object-src": "'none'",
         "base-uri": "'self'",
         "frame-src": "'none'"
@@ -44,8 +43,9 @@
         "default-src": "'self' http://localhost:1420 ws://localhost:1420 ipc: http://ipc.localhost data: blob:",
         "script-src": "'self' 'unsafe-inline' 'unsafe-eval' http://localhost:1420",
         "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' data: blob: http://localhost:1420",
-        "connect-src": "'self' ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420 data: blob:"
+        "img-src": "'self' data: blob: https://media.valorant-api.com http://localhost:1420",
+        "connect-src": "'self' ipc: http://ipc.localhost https://valorant-api.com http://localhost:1420 ws://localhost:1420 data: blob:",
+        "media-src": "'self' https://valorant.dyn.riotcdn.net"
       }
     }
   },
@@ -85,6 +85,15 @@
       "../LICENSE-THIRD-PARTY.txt": "LICENSE-THIRD-PARTY.txt",
       "../third-party-notices/": "third-party-notices/",
       "../LICENSE": "LICENSE"
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "ponkan"
+        ]
+      }
     }
   }
 }

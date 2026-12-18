@@ -1,4 +1,4 @@
-import { Users, Languages, Info, Settings, Heart, Save } from "lucide-react";
+import { Users, Languages, Info, Settings, Heart, Save, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,6 +20,7 @@ type Props = {
   language: Language;
   setLanguage: (value: Language) => void;
   openProfiles: () => void;
+  openStore: () => void;
   openAbout: () => void;
   openSettings: () => void;
   listReady: boolean;
@@ -33,6 +34,7 @@ export function HomePage({
   language,
   setLanguage,
   openProfiles,
+  openStore,
   openAbout,
   openSettings,
   listReady,
@@ -58,6 +60,9 @@ export function HomePage({
       <nav className="ponkan-home-nav" aria-label={t("Navegação principal")}>
         <Button size="lg" className="ponkan-home-primary" onClick={openProfiles}>
           <Users size={17} /> {t("Perfis").toLocaleUpperCase(language)}
+        </Button>
+        <Button size="lg" className="ponkan-home-primary" onClick={openStore}>
+          <ShoppingBag size={17} /> {t("Loja").toLocaleUpperCase(language)}
         </Button>
       </nav>
       <div className="ponkan-home-corner" aria-label={t("Navegação principal")}>

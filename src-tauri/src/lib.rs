@@ -1,6 +1,8 @@
 mod apply_flow;
 mod apply_recovery;
 mod desktop;
+#[cfg_attr(not(debug_assertions), allow(dead_code))]
+mod dev_env;
 mod migration;
 mod portable;
 mod portable_local;
@@ -8,7 +10,21 @@ mod profiles;
 mod riot;
 mod share;
 mod storage_lock;
+mod store;
 mod trash;
+
+#[cfg(debug_assertions)]
+mod dev_fixtures;
+#[cfg(debug_assertions)]
+mod sandbox_riot;
+#[cfg(all(test, debug_assertions))]
+mod lab;
+#[cfg(all(test, debug_assertions))]
+mod lab_real_write;
+#[cfg(all(test, debug_assertions))]
+mod lab_compat;
+#[cfg(test)]
+mod testutil;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 #[cfg(all(windows, debug_assertions))]
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -19,6 +35,15 @@ use tauri::Manager;
 #[tauri::command]
 fn list_profiles() -> Result<Vec<Profile>, String> {
     profiles::list()
+}
+
+/// Ambiente ativo ("production" | "sandbox" | "live"). Na build pública é
+/// sempre "production"; em builds de desenvolvimento identifica claramente o
+/// Dev Sandbox ou o Dev Live na interface.
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_environment() -> String {
+    dev_env::name().to_string()
 }
 
 #[tauri::command]
@@ -38,7 +63,7 @@ struct NativeApply<'a> {
 }
 impl apply_flow::Backend for NativeApply<'_> {
     fn emergency_backup(&self, before: &str) -> Result<(), String> {
-        profiles::emergency_backup(before).map(|_| ())
+        profiles::emergency_backup(before, self.session.subject.as_deref()).map(|_| ())
     }
     fn game_closed(&self) -> Result<(), String> {
         profiles::require_game_closed()
@@ -57,7 +82,16 @@ impl apply_flow::Backend for NativeApply<'_> {
     }
     fn begin(&self, before: &str, intended: &str) -> Result<(), String> {
         let (local_before, local_after) = self.plan.maps();
-        apply_recovery::begin(self.session, before, intended, local_before, local_after)
+        let (stage_dir, original_dir) = self.plan.dir_names();
+        apply_recovery::begin(
+            self.session,
+            before,
+            intended,
+            local_before,
+            local_after,
+            &stage_dir,
+            &original_dir,
+        )
     }
     async fn write_cloud(&self, data: &str) -> Result<(), String> {
         riot::write_for(self.session, data).await
@@ -94,6 +128,22 @@ async fn apply_transaction(
     .await
 }
 
+/// Nuvem coerente com o plano local nativo: restauração integral (mesma conta)
+/// usa a nuvem do perfil; transferência portátil (outra conta ou origem
+/// desconhecida) mescla apenas campos portáteis, preservando os dados
+/// exclusivos da conta de destino.
+fn native_cloud_target(
+    plan: &portable_local::Plan,
+    selected: String,
+    previous: &str,
+) -> Result<String, String> {
+    if plan.full_restore() {
+        Ok(selected)
+    } else {
+        portable::merge_cloud(&selected, previous)
+    }
+}
+
 #[tauri::command]
 async fn apply_profile(id: String, auto_backup: Option<bool>) -> Result<(), String> {
     let _operation = desktop::operation()?;
@@ -120,6 +170,7 @@ async fn apply_profile(id: String, auto_backup: Option<bool>) -> Result<(), Stri
             merged,
         )
     } else {
+        let profile = profiles::find(&id)?;
         let selected = profiles::cloud_for(&id)?;
         let source = profiles::config_for(&id)?;
         if portable::is_imported(&id)? {
@@ -128,10 +179,14 @@ async fn apply_profile(id: String, auto_backup: Option<bool>) -> Result<(), Stri
                 portable::merge_cloud(&selected, &previous)?,
             )
         } else {
-            (
-                portable_local::Plan::prepare_full(&source, &target)?,
-                selected,
-            )
+            let plan = portable_local::Plan::prepare_native(
+                &source,
+                &target,
+                subject,
+                profile.source_subject.as_deref(),
+            )?;
+            let cloud = native_cloud_target(&plan, selected, &previous)?;
+            (plan, cloud)
         }
     };
     apply_transaction(
@@ -144,25 +199,67 @@ async fn apply_profile(id: String, auto_backup: Option<bool>) -> Result<(), Stri
     .await
 }
 
+#[derive(serde::Serialize)]
+struct ProfileMatch {
+    id: String,
+    state: String,
+    reason: Option<String>,
+}
+
 #[tauri::command]
-async fn matching_profiles() -> Result<Vec<String>, String> {
-    profiles::require_game_closed()?;
-    let cloud = riot::read_preferences().await?;
+async fn matching_profiles() -> Result<Vec<ProfileMatch>, String> {
     let local = profiles::config_root()?;
-    let mut matches = Vec::new();
+    // Sem sessão/jogo a verificação fica "unavailable" — o indicador não some (F12).
+    let cloud = match riot::session().await {
+        Ok(session) => riot::read_for(&session)
+            .await
+            .ok()
+            .map(|c| (c, session.subject)),
+        Err(_) => None,
+    };
+    let mut out = Vec::new();
     for p in profiles::list()? {
         if p.portable == Some(true) {
             continue;
         }
-        if let (Ok(saved), Ok(config)) = (profiles::cloud_for(&p.id), profiles::config_for(&p.id)) {
-            if riot::cloud_equals(&cloud, &saved) && profiles::verify_tree(&config, &local).is_ok()
-            {
-                matches.push(p.id);
+        let (saved, config) = match (profiles::cloud_for(&p.id), profiles::config_for(&p.id)) {
+            (Ok(sv), Ok(cf)) => (sv, cf),
+            _ => {
+                out.push(ProfileMatch {
+                    id: p.id,
+                    state: "unknown".into(),
+                    reason: Some("Não foi possível ler este perfil.".into()),
+                });
+                continue;
             }
-        }
+        };
+        let Some((live, subject)) = &cloud else {
+            out.push(ProfileMatch {
+                id: p.id,
+                state: "unavailable".into(),
+                reason: Some("Verificação indisponível. Abra o VALORANT nesta conta para comparar.".into()),
+            });
+            continue;
+        };
+        let subject = subject.as_deref().unwrap_or("");
+        let cloud_eq = riot::cloud_equals(live, &saved);
+        let local_eq = profiles::relevant_local_equal(
+            &config,
+            &local,
+            p.source_subject.as_deref(),
+            subject,
+        )
+        .unwrap_or(false);
+        let (state, reason) = if cloud_eq && local_eq {
+            ("match", None)
+        } else if cloud_eq {
+            ("partial", Some("A nuvem corresponde ao perfil, mas os arquivos locais divergem.".into()))
+        } else {
+            ("divergent", Some("As configurações atuais diferem deste perfil.".into()))
+        };
+        out.push(ProfileMatch { id: p.id, state: state.into(), reason });
     }
-    profiles::require_game_closed()?;
-    Ok(matches)
+    Ok(out)
 }
 
 #[tauri::command]
@@ -201,10 +298,53 @@ async fn generate_share_code(id: String) -> Result<String, String> {
     share::short::generate(&id).await
 }
 #[tauri::command]
+fn share_payload(id: String) -> Result<String, String> {
+    let _operation = desktop::operation()?;
+    share::make(&id)
+}
+/// Abre o repositório oficial no navegador padrão. O destino é fixo e
+/// validado aqui; o frontend nunca fornece uma URL arbitrária.
+#[tauri::command]
+fn open_github() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let verb: Vec<u16> = "open".encode_utf16().chain(Some(0)).collect();
+        let url: Vec<u16> = "https://github.com/rfpupo/ponkan"
+            .encode_utf16()
+            .chain(Some(0))
+            .collect();
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                verb.as_ptr(),
+                url.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if result as isize <= 32 {
+            return Err("Não foi possível abrir o navegador".into());
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        Err("Abertura de links externos não é suportada nesta plataforma".into())
+    }
+}
+#[tauri::command]
 fn clipboard_read_text(app: tauri::AppHandle) -> Result<String, String> {
-    app.clipboard()
+    let text = app
+        .clipboard()
         .read_text()
-        .map_err(|_| "Não foi possível ler a área de transferência.".into())
+        .map_err(|_| "Não foi possível ler a área de transferência.".to_string())?;
+    if text.len() > 1024 * 1024 {
+        return Err("Texto grande demais para ler.".into());
+    }
+    Ok(text)
 }
 #[tauri::command]
 fn clipboard_write_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
@@ -288,6 +428,119 @@ fn update_desktop_preference(
 ) -> Result<desktop::DesktopState, String> {
     desktop::update(&app, &key, value)
 }
+#[tauri::command]
+fn apply_recovery_status() -> Result<apply_recovery::RecoveryStatus, String> {
+    apply_recovery::status()
+}
+#[tauri::command]
+async fn retry_apply_recovery() -> Result<apply_recovery::RecoveryStatus, String> {
+    let _operation = desktop::operation()?;
+    apply_recovery::retry().await
+}
+#[tauri::command]
+async fn resolve_apply_recovery(action: String) -> Result<apply_recovery::RecoveryStatus, String> {
+    let _operation = desktop::operation()?;
+    let _game_lock = storage_lock::acquire_game()?;
+    apply_recovery::resolve(&action).await?;
+    apply_recovery::status()
+}
+#[tauri::command]
+async fn apply_preview(id: String) -> Result<serde_json::Value, String> {
+    let p = profiles::find(&id)?;
+    let kind = if p.shared == Some(true) {
+        "shared"
+    } else if p.portable == Some(true) {
+        "imported"
+    } else {
+        "native"
+    };
+    let mut warnings: Vec<String> = Vec::new();
+    let mut cross_account = false;
+    let mut full_restore = false;
+    if kind == "native" {
+        let current = riot::session().await.ok().and_then(|s| s.subject);
+        let root = profiles::config_for(&id).ok();
+        match (p.source_subject.as_deref(), current.as_deref()) {
+            (Some(src), Some(cur)) if src != cur => {
+                cross_account = true;
+                full_restore = false;
+                warnings.push("Perfil de outra conta: as configurações são transferidas sem substituir os arquivos de outras contas.".into());
+            }
+            (_, Some(cur)) => {
+                full_restore = root.as_deref().is_some_and(|root| {
+                    portable_local::native_full_restore(root, cur, p.source_subject.as_deref())
+                });
+                if p.source_subject.is_none() {
+                    if full_restore {
+                        warnings.push("Perfil nativo legado sem conta de origem registrada; a restauração é escopada à conta atual.".into());
+                    } else {
+                        warnings.push("Perfil nativo legado sem conta de origem registrada; as configurações são transferidas de forma mesclada, sem substituir os arquivos de outras contas.".into());
+                    }
+                } else if !full_restore {
+                    warnings.push("Perfil de outra conta: as configurações são transferidas sem substituir os arquivos de outras contas.".into());
+                }
+            }
+            (Some(_), None) => warnings.push("Não foi possível confirmar a conta atual. Abra o VALORANT nesta conta para uma restauração integral.".into()),
+            (None, None) => warnings.push("Perfil nativo legado sem conta de origem registrada; a restauração é escopada à conta atual.".into()),
+        }
+    } else if kind == "shared" {
+        warnings.push("Perfil recebido por código: resolução, modo de tela e monitor não são transferidos.".into());
+    }
+    let (includes_video, resolution) = match profiles::config_for(&id) {
+        Ok(root) => portable::installed_video_preview(&root),
+        Err(_) => (false, None),
+    };
+    Ok(serde_json::json!({
+        "kind": kind,
+        "cross_account": cross_account,
+        "full_restore": full_restore,
+        "includes_video": includes_video,
+        "resolution": resolution,
+        "warnings": warnings,
+    }))
+}
+#[tauri::command]
+fn share_preview(id: String) -> Result<serde_json::Value, String> {
+    let profile = profiles::find(&id)?;
+    let (settings_count, video_count, dropped) = if profile.shared == Some(true) {
+        let share = share::load(&id)?;
+        (share.settings.len(), share.video.len(), Vec::new())
+    } else {
+        let cloud = portable::decode_share_cloud(&profiles::cloud_for(&id)?)?;
+        let settings = portable::share_fields(&cloud)?;
+        let video = portable::share_video_fields(
+            &profiles::config_for(&id)?,
+            profile.source_subject.as_deref(),
+        )?;
+        (
+            settings.fields.len(),
+            video.fields.len(),
+            [settings.excluded, video.excluded].concat(),
+        )
+    };
+    let mut excluded = portable::share_excluded_labels();
+    for item in dropped {
+        if !excluded.contains(&item) {
+            excluded.push(item);
+        }
+    }
+    Ok(serde_json::json!({
+        "settings_count": settings_count,
+        "video_count": video_count,
+        "excluded": excluded,
+        "includes_resolution": false,
+    }))
+}
+#[tauri::command]
+fn save_recovery_status() -> Result<serde_json::Value, String> {
+    profiles::save_recovery_status()
+}
+#[tauri::command]
+fn recover_save_profiles() -> Result<serde_json::Value, String> {
+    let _operation = desktop::operation()?;
+    profiles::recover_saves()?;
+    profiles::save_recovery_status()
+}
 #[derive(Default)]
 struct PendingImport(std::sync::Mutex<Option<Vec<u8>>>);
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -328,8 +581,12 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(queue)
         .manage(PendingImport::default())
-        .on_window_event(desktop::close)
+        .on_window_event(desktop::on_window_event)
         .setup(move |app| {
+            #[cfg(debug_assertions)]
+            if let Err(error) = dev_fixtures::ensure_sandbox() {
+                eprintln!("Sandbox de desenvolvimento indisponível: {error}");
+            }
             #[cfg(all(windows, debug_assertions))]
             app.deep_link().register(share::scheme())?;
 
@@ -367,13 +624,19 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             list_profiles,
+            #[cfg(debug_assertions)]
+            dev_environment,
             generate_share_code,
+            share_payload,
+            open_github,
             clipboard_read_text,
             clipboard_write_text,
             import_share_code,
             has_pending_share,
             import_next_share,
             matching_profiles,
+            apply_preview,
+            share_preview,
             save_profile,
             apply_profile,
             rename_profile,
@@ -387,7 +650,125 @@ pub fn run() {
             select_pkn,
             import_pkn,
             cancel_pkn,
+            apply_recovery_status,
+            resolve_apply_recovery,
+            retry_apply_recovery,
+            save_recovery_status,
+            recover_save_profiles,
+            store::store_snapshot,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Ponkan");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testutil::TempDir;
+    use serde_json::json;
+
+    fn account(root: &std::path::Path, subject: &str, sensitivity: &str) {
+        let dir = root.join(format!("{subject}-ap"));
+        std::fs::create_dir_all(dir.join("WindowsClient")).unwrap();
+        std::fs::write(
+            dir.join("WindowsClient/GameUserSettings.ini"),
+            format!(
+                "[/Script/ShooterGame.ShooterGameUserSettings]\r\nMouseSensitivity={sensitivity}\r\n"
+            ),
+        )
+        .unwrap();
+    }
+
+    fn cloud(
+        sensitivity: f64,
+        extra: bool,
+        bindings: serde_json::Value,
+    ) -> String {
+        let mut floats = vec![
+            json!({"settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": sensitivity}),
+        ];
+        if extra {
+            floats.push(
+                json!({"settingEnum": "EAresFloatSettingName::SomeOtherSetting", "value": 0.9}),
+            );
+        }
+        portable::encode_share_cloud(&json!({
+            "floatSettings": floats,
+            "boolSettings": [],
+            "actionMappings": bindings
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn cross_account_native_transfer_merges_cloud_and_preserves_destination() {
+        let target_subject = uuid::Uuid::new_v4().to_string();
+        let source_subject = uuid::Uuid::new_v4().to_string();
+        let source = TempDir::new("cross-src");
+        let target = TempDir::new("cross-dst");
+        account(source.path(), &source_subject, "0.7");
+        account(target.path(), &target_subject, "0.3");
+        let selected = cloud(0.7, false, json!([]));
+        let previous = cloud(
+            0.3,
+            true,
+            json!([{"name": "Ability1", "key": "C", "bindIndex": 0}]),
+        );
+        let plan = portable_local::Plan::prepare_native(
+            source.path(),
+            target.path(),
+            &target_subject,
+            Some(&source_subject),
+        )
+        .unwrap();
+        assert!(!plan.full_restore());
+        let intended = native_cloud_target(&plan, selected, &previous).unwrap();
+        let merged: serde_json::Value = portable::decode_share_cloud(&intended).unwrap();
+        let floats = merged["floatSettings"].as_array().unwrap();
+        let sensitivity = floats
+            .iter()
+            .find(|f| f["settingEnum"] == "EAresFloatSettingName::MouseSensitivity")
+            .unwrap();
+        assert_eq!(sensitivity["value"], json!(0.7));
+        assert!(floats
+            .iter()
+            .any(|f| f["settingEnum"] == "EAresFloatSettingName::SomeOtherSetting"));
+        // Bindings vazios da origem não apagam os do destino.
+        assert_eq!(merged["actionMappings"][0]["key"], json!("C"));
+        plan.commit().unwrap();
+        let restored = std::fs::read_to_string(
+            target
+                .path()
+                .join(format!("{target_subject}-ap/WindowsClient/GameUserSettings.ini")),
+        )
+        .unwrap();
+        assert!(restored.contains("MouseSensitivity=0.7"));
+    }
+
+    #[test]
+    fn same_account_native_restore_uses_profile_cloud() {
+        let subject = uuid::Uuid::new_v4().to_string();
+        let source = TempDir::new("same-src");
+        let target = TempDir::new("same-dst");
+        account(source.path(), &subject, "0.7");
+        account(target.path(), &subject, "0.3");
+        let selected = cloud(
+            0.7,
+            true,
+            json!([{"name": "Ability1", "key": "Q", "bindIndex": 0}]),
+        );
+        let previous = cloud(
+            0.3,
+            true,
+            json!([{"name": "Ability1", "key": "C", "bindIndex": 0}]),
+        );
+        let plan =
+            portable_local::Plan::prepare_native(source.path(), target.path(), &subject, Some(&subject))
+                .unwrap();
+        assert!(plan.full_restore());
+        assert_eq!(
+            native_cloud_target(&plan, selected.clone(), &previous).unwrap(),
+            selected
+        );
+    }
 }

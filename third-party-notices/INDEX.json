@@ -2428,7 +2428,7 @@
   {
     "ecosystem": "crates.io",
     "name": "pin-project-lite",
-    "version": "0.2.18",
+    "version": "0.2.19",
     "license": "Apache-2.0 OR MIT",
     "notices": [
       {
@@ -3071,7 +3071,7 @@
   {
     "ecosystem": "crates.io",
     "name": "serde",
-    "version": "1.0.229",
+    "version": "1.0.230",
     "license": "MIT OR Apache-2.0",
     "notices": [
       {
@@ -3087,7 +3087,7 @@
   {
     "ecosystem": "crates.io",
     "name": "serde_core",
-    "version": "1.0.229",
+    "version": "1.0.230",
     "license": "MIT OR Apache-2.0",
     "notices": [
       {
@@ -3103,7 +3103,7 @@
   {
     "ecosystem": "crates.io",
     "name": "serde_derive",
-    "version": "1.0.229",
+    "version": "1.0.230",
     "license": "MIT OR Apache-2.0",
     "notices": [
       {
@@ -3135,7 +3135,7 @@
   {
     "ecosystem": "crates.io",
     "name": "serde_json",
-    "version": "1.0.154",
+    "version": "1.0.157",
     "license": "MIT OR Apache-2.0",
     "notices": [
       {
@@ -5736,7 +5736,7 @@
   {
     "ecosystem": "npm",
     "name": "@isaacs/nonrecursive-glob-match",
-    "version": "1.1.0",
+    "version": "1.1.9",
     "license": "BlueOak-1.0.0",
     "notices": [
       {
@@ -7219,7 +7219,7 @@
   {
     "ecosystem": "npm",
     "name": "cross-spawn",
-    "version": "7.0.6",
+    "version": "7.1.2",
     "license": "MIT",
     "notices": [
       {
@@ -8287,7 +8287,7 @@
   {
     "ecosystem": "npm",
     "name": "minimatch",
-    "version": "11.0.9",
+    "version": "11.0.18",
     "license": "BlueOak-1.0.0",
     "notices": [
       {

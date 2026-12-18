@@ -1,4 +1,3 @@
-
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use flate2::{read::DeflateDecoder, write::DeflateEncoder, Compression};
 use serde::{Deserialize, Serialize};
@@ -100,12 +99,31 @@ struct Integrity {
     files: BTreeMap<String, String>,
 }
 #[derive(Serialize)]
+pub struct Resolution {
+    pub width: u64,
+    pub height: u64,
+}
+/// Inventário honesto do que o pacote portátil contém (Fase 5).
+#[derive(Serialize)]
+pub struct Inventory {
+    pub cloud_fields: usize,
+    pub video_fields: usize,
+    pub categories: Vec<String>,
+    pub resolution: Option<Resolution>,
+    pub display_mode: Option<String>,
+    pub includes_bindings: bool,
+    pub excluded: Vec<String>,
+}
+#[derive(Serialize)]
 pub struct Preview {
     pub manifest: Manifest,
     pub edited: bool,
     pub duplicate: bool,
     pub suggested_name: String,
     pub avatar: Option<String>,
+    pub origin: String,
+    pub inventory: Inventory,
+    pub duplicate_of: Option<String>,
 }
 pub struct Package {
     pub manifest: Manifest,
@@ -141,14 +159,14 @@ fn encode(v: &Value) -> R<Vec<u8>> {
     Ok(STANDARD.encode(enc.finish().map_err(err)?).into_bytes())
 }
 // Each binding is grounded in observed Riot enums, not guessed default values.
-struct Field {
-    group: &'static str,
-    category: &'static str,
-    section: &'static str,
-    key: &'static str,
-    game: &'static str,
-    min: f64,
-    max: f64,
+pub(crate) struct Field {
+    pub(crate) group: &'static str,
+    pub(crate) category: &'static str,
+    pub(crate) section: &'static str,
+    pub(crate) key: &'static str,
+    pub(crate) game: &'static str,
+    pub(crate) min: f64,
+    pub(crate) max: f64,
 }
 const FIELDS: &[Field] = &[
     Field {
@@ -403,6 +421,221 @@ const FIELDS: &[Field] = &[
         min: 0.,
         max: 1.,
     },
+    // --- Cobertura ampliada (F07): enums verificados em ValoUtils v1.0.21
+    // (src/types/valorant-settings.ts para nome/tipo; src/components/
+    // parsed-settings-viewer.tsx e src/i18n/locales/en.json para faixas).
+    // Os 10 enums de estado/consentimento da auditoria NÃO entram.
+    Field {
+        group: "intSettings",
+        category: "general",
+        section: "accessibility",
+        key: "color_blind_mode",
+        game: "EAresIntSettingName::ColorBlindMode",
+        min: 0.,
+        max: 3.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "general",
+        section: "minimap",
+        key: "rotates",
+        game: "EAresBoolSettingName::MinimapRotates",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "floatSettings",
+        category: "general",
+        section: "minimap",
+        key: "zoom",
+        game: "EAresFloatSettingName::MinimapZoom",
+        min: 0.6,
+        max: 1.1,
+    },
+    Field {
+        group: "boolSettings",
+        category: "crosshair",
+        section: "primary",
+        key: "fade_with_firing_error",
+        game: "EAresBoolSettingName::FadeCrosshairWithFiringError",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "stringSettings",
+        category: "crosshair",
+        section: "primary",
+        key: "profile_name",
+        game: "EAresStringSettingName::CrosshairProfileName",
+        min: 0.,
+        max: 0.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "general",
+        section: "other",
+        key: "auto_equip_strongest",
+        game: "EAresBoolSettingName::AutoEquipPrioritizeStrongest",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "general",
+        section: "other",
+        key: "auto_equip_skips_melee",
+        game: "EAresBoolSettingName::AutoEquipSkipsMelee",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "general",
+        section: "other",
+        key: "show_corpses",
+        game: "EAresBoolSettingName::ShowCorpses",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "general",
+        section: "other",
+        key: "show_final_stats",
+        game: "EAresBoolSettingName::ShowFinalStatsInScoreboard",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "general",
+        section: "other",
+        key: "show_keyboard_shortcuts",
+        game: "EAresBoolSettingName::ShowKeyboardShortcutsOnButtons",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "general",
+        section: "other",
+        key: "spectator_count",
+        game: "EAresBoolSettingName::SpectatorCountWidgetVisible",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "general",
+        section: "other",
+        key: "observers_see_blinds",
+        game: "EAresBoolSettingName::ObserversSeeBlinds",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "general",
+        section: "other",
+        key: "shooting_range_bot_armor",
+        game: "EAresBoolSettingName::ShootingRangeBotArmorEnabled",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "general",
+        section: "other",
+        key: "shooting_range_bot_strafe",
+        game: "EAresBoolSettingName::ShootingRangeBotStrafeEnabled",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "audio",
+        section: "voice_chat",
+        key: "voip_ducks_music",
+        game: "EAresBoolSettingName::VoipDucksMusicVolume",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "boolSettings",
+        category: "audio",
+        section: "volume",
+        key: "mute_music_unfocused",
+        game: "EAresBoolSettingName::MuteMusicOnAppWindowDeactivate",
+        min: 0.,
+        max: 1.,
+    },
+    Field {
+        group: "intSettings",
+        category: "audio",
+        section: "voice_chat",
+        key: "mic_sensitivity",
+        game: "EAresIntSettingName::MicSensitivityThreshold",
+        min: 0.,
+        max: 100.,
+    },
+    // Estatísticas de desempenho (PlayerPerfShow*): modos 0..3 = Off/Text/Graph/
+    // Text+Graph (en.json settingsViewer.perfDisplay). Ficam em general.performance
+    // e não em "video": settings() sobrescreve a categoria video com o .ini, o que
+    // descartaria estes campos de nuvem. São editados via patch() (nuvem).
+    Field {
+        group: "intSettings",
+        category: "general",
+        section: "performance",
+        key: "client_fps",
+        game: "EAresIntSettingName::PlayerPerfShowFrameRate",
+        min: 0.,
+        max: 3.,
+    },
+    Field {
+        group: "intSettings",
+        category: "general",
+        section: "performance",
+        key: "server_fps",
+        game: "EAresIntSettingName::PlayerPerfShowServerFrameRate",
+        min: 0.,
+        max: 3.,
+    },
+    Field {
+        group: "intSettings",
+        category: "general",
+        section: "performance",
+        key: "packet_loss",
+        game: "EAresIntSettingName::PlayerPerfShowPacketLossPercentage",
+        min: 0.,
+        max: 3.,
+    },
+    Field {
+        group: "intSettings",
+        category: "general",
+        section: "performance",
+        key: "input_latency_cpu",
+        game: "EAresIntSettingName::PlayerPerfShowInputLatencyCpu",
+        min: 0.,
+        max: 3.,
+    },
+    Field {
+        group: "intSettings",
+        category: "general",
+        section: "performance",
+        key: "rhi_present_time",
+        game: "EAresIntSettingName::PlayerPerfShowRHIPresentTime",
+        min: 0.,
+        max: 3.,
+    },
+    Field {
+        group: "intSettings",
+        category: "general",
+        section: "performance",
+        key: "firing_errors",
+        game: "EAresIntSettingName::PlayerPerfShowFiringErrors",
+        min: 0.,
+        max: 3.,
+    },
 ];
 fn locate<'a>(v: &'a Value, f: &Field) -> Option<&'a Value> {
     let mut it = v
@@ -436,7 +669,7 @@ fn view(v: &Value) -> R<Value> {
     }
     Ok(out)
 }
-fn color_to_hex(v: &Value) -> Option<Value> {
+pub(crate) fn color_to_hex(v: &Value) -> Option<Value> {
     let s = v.as_str()?.strip_prefix('(')?.strip_suffix(')')?;
     let values: Vec<_> = s.split(',').collect();
     if values.len() != 4 {
@@ -458,7 +691,7 @@ fn color_to_hex(v: &Value) -> Option<Value> {
         nums[0], nums[1], nums[2], nums[3]
     )))
 }
-fn hex_to_color(v: &Value) -> Option<Value> {
+pub(crate) fn hex_to_color(v: &Value) -> Option<Value> {
     let s = v.as_str()?.strip_prefix('#')?;
     if !matches!(s.len(), 6 | 8) || !s.bytes().all(|x| x.is_ascii_hexdigit()) {
         return None;
@@ -473,12 +706,19 @@ fn hex_to_color(v: &Value) -> Option<Value> {
     };
     Some(json!(format!("(R={r},G={g},B={b},A={a})")))
 }
-fn valid_value(f: &Field, v: &Value) -> bool {
+pub(crate) fn valid_value(f: &Field, v: &Value) -> bool {
     if f.group == "boolSettings" {
         return v.is_boolean();
     }
     if f.group == "stringSettings" {
-        return color_to_hex(v).is_some();
+        if f.key == "color" {
+            return color_to_hex(v).is_some();
+        }
+        // Nome de perfil de mira: texto livre curto, sem caracteres de controle.
+        // 128 é um limite defensivo de tamanho (não uma faixa de jogo confirmada).
+        return v.as_str().is_some_and(|s| {
+            !s.trim().is_empty() && s.chars().count() <= 128 && !s.chars().any(char::is_control)
+        });
     }
     if f.group == "intSettings" && !v.is_i64() {
         return false;
@@ -569,6 +809,9 @@ const VIDEO_FIELDS: &[(&str, &str, &str)] = &[
     ("ResolutionSizeY", "display", "height"),
     ("FrameRateLimit", "display", "fps_limit"),
     ("PreferredFullscreenMode", "display", "display_mode"),
+    // Modo ativo do Unreal Engine (0/1/2). Somente leitura, como a resolução:
+    // depende do computador e não é portável. A preferência continua em display_mode.
+    ("FullscreenMode", "display", "fullscreen_mode"),
     ("bUseVSync", "display", "vsync"),
     ("sg.ViewDistanceQuality", "graphics", "view_distance"),
     ("sg.AntiAliasingQuality", "graphics", "anti_aliasing"),
@@ -585,20 +828,46 @@ const VIDEO_FIELDS: &[(&str, &str, &str)] = &[
     ("sg.FoliageQuality", "graphics", "foliage"),
     ("sg.ShadingQuality", "graphics", "shading"),
 ];
-fn video_path(files: &Files) -> Option<String> {
-    let mut accounts = files.keys().filter(|p| {
-        p.starts_with("raw/Config/")
-            && p.ends_with("/WindowsClient/GameUserSettings.ini")
-            && p.split('/').count() == 5
-    });
-    let first = accounts.next();
-    if accounts.next().is_none() {
-        if let Some(p) = first {
-            return Some(p.clone());
+fn video_path_for(files: &Files, subject: Option<&str>) -> Option<String> {
+    let accounts: Vec<&String> = files
+        .keys()
+        .filter(|p| {
+            p.starts_with("raw/Config/")
+                && p.ends_with("/WindowsClient/GameUserSettings.ini")
+                && p.split('/').count() == 5
+        })
+        .collect();
+    // Perfil nativo multi-conta: a conta de origem (source_subject) desambigua
+    // qual GameUserSettings.ini usar; antes o global podia sobrescrever/omitir.
+    if let Some(subject) = subject.filter(|s| !s.is_empty()) {
+        if let Some(p) = accounts.iter().find(|p| {
+            p.split('/').nth(2).is_some_and(|dir| {
+                dir.get(..36).is_some_and(|h| h.eq_ignore_ascii_case(subject))
+                    && (dir.len() == 36 || dir.as_bytes().get(36) == Some(&b'-'))
+            })
+        }) {
+            return Some((*p).clone());
         }
+    }
+    if accounts.len() == 1 {
+        return Some(accounts[0].clone());
     }
     let p = "raw/Config/WindowsClient/GameUserSettings.ini";
     files.contains_key(p).then(|| p.to_string())
+}
+fn video_path(files: &Files) -> Option<String> {
+    video_path_for(files, None)
+}
+fn multiple_account_video_files(files: &Files) -> bool {
+    files
+        .keys()
+        .filter(|p| {
+            p.starts_with("raw/Config/")
+                && p.ends_with("/WindowsClient/GameUserSettings.ini")
+                && p.split('/').count() == 5
+        })
+        .count()
+        > 1
 }
 fn parse_video(key: &str, value: &str) -> Option<Value> {
     let v = value.trim();
@@ -609,7 +878,7 @@ fn parse_video(key: &str, value: &str) -> Option<Value> {
             _ => None,
         };
     }
-    if key == "PreferredFullscreenMode" {
+    if key == "PreferredFullscreenMode" || key == "FullscreenMode" {
         return match v {
             "0" => Some(json!("fullscreen")),
             "1" => Some(json!("windowed_fullscreen")),
@@ -631,9 +900,18 @@ fn parse_video(key: &str, value: &str) -> Option<Value> {
     }
     v.parse::<u32>().ok().map(|n| json!(n))
 }
-fn video_view(files: &Files) -> Value {
+/// Seções do GameUserSettings.ini onde as chaves de vídeo são lidas/escritas.
+/// Compartilhar a mesma regra entre video_view e patch_video evita reportar
+/// "ambígua/ausente" por uma chave homônima em outra seção (N4).
+fn video_section_ok(section: &str) -> bool {
+    section.is_empty()
+        || section == "[/Script/ShooterGame.ShooterGameUserSettings]"
+        || section == "[/Script/Engine.GameUserSettings]"
+        || section == "[ScalabilityGroups]"
+}
+fn video_view_for(files: &Files, subject: Option<&str>) -> Value {
     let mut v = json!({"display":{},"graphics":{}});
-    if let Some(p) = video_path(files) {
+    if let Some(p) = video_path_for(files, subject) {
         if let Ok(s) = std::str::from_utf8(&files[&p]) {
             let mut section = "";
             for line in s.lines() {
@@ -643,12 +921,7 @@ fn video_view(files: &Files) -> Value {
                 }
                 if let Some((k, x)) = line.split_once('=') {
                     for &(raw, group, key) in VIDEO_FIELDS {
-                        if k == raw
-                            && (section.is_empty()
-                                || section == "[/Script/ShooterGame.ShooterGameUserSettings]"
-                                || section == "[/Script/Engine.GameUserSettings]"
-                                || section == "[ScalabilityGroups]")
-                        {
+                        if k == raw && video_section_ok(section) {
                             if let Some(value) = parse_video(raw, x) {
                                 v[group][key] = value;
                             }
@@ -659,6 +932,9 @@ fn video_view(files: &Files) -> Value {
         }
     }
     v
+}
+fn video_view(files: &Files) -> Value {
+    video_view_for(files, None)
 }
 fn safe_video_value(raw: &str, value: &Value) -> R<String> {
     if raw == "bUseVSync" {
@@ -686,6 +962,13 @@ fn safe_video_value(raw: &str, value: &Value) -> R<String> {
     }
     Err("Resolução e modo de exibição são dependentes do computador e permanecem somente para leitura".into())
 }
+fn video_target_section(raw: &str) -> &'static str {
+    if raw.starts_with("sg.") {
+        "[ScalabilityGroups]"
+    } else {
+        "[/Script/ShooterGame.ShooterGameUserSettings]"
+    }
+}
 fn patch_video(files: &mut Files, desired: &Value) -> R<()> {
     let base = video_view(files);
     if base == *desired {
@@ -693,37 +976,99 @@ fn patch_video(files: &mut Files, desired: &Value) -> R<()> {
     }
     let path = video_path(files).ok_or("Configurações de vídeo não encontradas")?;
     let mut changes = BTreeMap::new();
+    // Chaves ausentes no INI local (ex.: qualidades gráficas que o jogo ainda
+    // não escreveu, mas que existem no perfil compartilhado) são acrescentadas
+    // na seção canônica com o valor validado — em vez de abortar a aplicação.
+    let mut appends: Vec<(&'static str, &'static str, String)> = Vec::new();
     for &(raw, group, key) in VIDEO_FIELDS {
         if base[group][key] != desired[group][key] {
+            let value = safe_video_value(raw, &desired[group][key])
+                .map_err(|e| format!("settings.json: video.{group}.{key}: {e}"))?;
             if base[group][key].is_null() {
-                return Err("Campo de vídeo ausente no original".into());
+                appends.push((video_target_section(raw), raw, value));
+            } else {
+                changes.insert(raw, value);
             }
-            changes.insert(
-                raw,
-                safe_video_value(raw, &desired[group][key])
-                    .map_err(|e| format!("settings.json: video.{group}.{key}: {e}"))?,
-            );
         }
     }
     let s = std::str::from_utf8(&files[&path]).map_err(err)?;
     let mut next = String::new();
     let mut count = BTreeMap::new();
+    let mut section = String::new();
     for line in s.split_inclusive('\n') {
         let body = line.trim_end_matches(['\r', '\n']);
-        if let Some((k, _)) = body.split_once('=') {
-            if let Some(value) = changes.get(k) {
-                next.push_str(k);
-                next.push('=');
-                next.push_str(value);
-                next.push_str(&line[body.len()..]);
-                *count.entry(k).or_insert(0) += 1;
-                continue;
+        if body.starts_with('[') {
+            section = body.to_string();
+            next.push_str(line);
+            continue;
+        }
+        // Só conta/substitui a chave na seção em que video_view a lê; uma chave
+        // homônima em outra seção não torna a edição ambígua nem é alterada (N4).
+        if video_section_ok(&section) {
+            if let Some((k, _)) = body.split_once('=') {
+                if let Some(value) = changes.get(k) {
+                    next.push_str(k);
+                    next.push('=');
+                    next.push_str(value);
+                    next.push_str(&line[body.len()..]);
+                    *count.entry(k).or_insert(0) += 1;
+                    continue;
+                }
             }
         }
         next.push_str(line);
     }
     if changes.keys().any(|k| count.get(k) != Some(&1)) {
         return Err("Configuração de vídeo ambígua".into());
+    }
+    if !appends.is_empty() {
+        // Insere cada chave ausente na seção canônica; cria a seção no fim se
+        // ela ainda não existir no arquivo. Preserva o terminador de linha
+        // predominante do arquivo (CRLF/LF).
+        let eol = if s.contains("\r\n") { "\r\n" } else { "\n" };
+        let mut sections = std::collections::BTreeMap::<&'static str, Vec<(&'static str, String)>>::new();
+        for (section, raw, value) in appends {
+            sections.entry(section).or_default().push((raw, value));
+        }
+        for (section, entries) in sections {
+            let lines: Vec<&str> = next.split_inclusive('\n').collect();
+            let section_line = lines
+                .iter()
+                .position(|l| l.trim_end_matches(['\r', '\n']).trim() == section);
+            let insert_at = if let Some(idx) = section_line {
+                // Fim da seção: próxima linha que inicia seção ou EOF.
+                let mut at = lines.len();
+                for (offset, line) in lines.iter().enumerate().skip(idx + 1) {
+                    if line.trim_start().starts_with('[') {
+                        at = offset;
+                        break;
+                    }
+                }
+                at
+            } else {
+                lines.len()
+            };
+            let mut block = String::new();
+            if section_line.is_none() {
+                block.push_str(section);
+                block.push_str(eol);
+            }
+            for (raw, value) in entries {
+                block.push_str(raw);
+                block.push('=');
+                block.push_str(&value);
+                block.push_str(eol);
+            }
+            let mut before: String = lines[..insert_at].concat();
+            // Se a seção existente termina na última linha sem quebra (comum
+            // em INIs reais), garante EOL antes do bloco para não grudar a
+            // primeira chave nova na última linha existente.
+            if !block.is_empty() && !before.is_empty() && !before.ends_with('\n') {
+                before.push_str(eol);
+            }
+            let after: String = lines[insert_at..].concat();
+            next = format!("{before}{block}{after}");
+        }
     }
     files.insert(path, next.into_bytes());
     if video_view(files) != *desired {
@@ -759,6 +1104,13 @@ fn patch_local_cloud_fields(files: &mut Files, original: &Value, next: &Value) -
                     }
                 } else if let Some(s) = v.as_str() {
                     s.to_owned()
+                } else if v.is_i64() || v.is_u64() {
+                    // Inteiros: decimal simples, sem notação exponencial.
+                    v.to_string()
+                } else if let Some(n) = v.as_f64() {
+                    // Floats em decimal fixo: o to_string() de serde_json (ryu) pode
+                    // emitir notação exponencial (ex.: 1e-7), inválida no .ini (N2).
+                    format!("{n:.6}")
                 } else {
                     v.to_string()
                 };
@@ -767,6 +1119,22 @@ fn patch_local_cloud_fields(files: &mut Files, original: &Value, next: &Value) -
         }
     }
     let s = std::str::from_utf8(&files[&path]).map_err(err)?;
+    // Guarda de unicidade: chave duplicada tornaria a edição ambígua (qual linha
+    // vale?). Rejeita com erro claro em vez de sobrescrever às cegas.
+    let mut occurrences: BTreeMap<&str, usize> = BTreeMap::new();
+    for line in s.split_inclusive('\n') {
+        let body = line.trim_end_matches(['\r', '\n']);
+        if let Some((key, _)) = body.split_once('=') {
+            if edits.contains_key(key) {
+                *occurrences.entry(key).or_insert(0) += 1;
+            }
+        }
+    }
+    if let Some((key, n)) = occurrences.iter().find(|(_, n)| **n > 1) {
+        return Err(format!(
+            "Chave duplicada no RiotUserSettings.ini: {key} ({n} ocorrências)"
+        ));
+    }
     let mut out = String::new();
     for line in s.split_inclusive('\n') {
         let body = line.trim_end_matches(['\r', '\n']);
@@ -780,6 +1148,19 @@ fn patch_local_cloud_fields(files: &mut Files, original: &Value, next: &Value) -
             }
         }
         out.push_str(line);
+    }
+    // Append de chave ausente: o espelho local recebe o campo mesmo que o .ini
+    // original ainda não o contenha (ex.: aplicação de perfil compartilhado).
+    for (key, v) in &edits {
+        if !occurrences.contains_key(*key) {
+            if !out.is_empty() && !out.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push_str(key);
+            out.push('=');
+            out.push_str(v);
+            out.push('\n');
+        }
     }
     files.insert(path, out.into_bytes());
     Ok(())
@@ -1005,6 +1386,9 @@ pub fn inspect(bytes: &[u8]) -> R<Package> {
         }
         edited = true;
     }
+    if edited {
+        with_integrity(&mut files)?;
+    }
     Ok(Package {
         manifest,
         files,
@@ -1133,22 +1517,134 @@ fn unique_name(name: &str, existing: &[crate::profiles::Profile]) -> String {
     }
     Uuid::new_v4().to_string()
 }
+fn build_inventory(files: &Files) -> Inventory {
+    let cloud = files
+        .get("raw/cloud.txt")
+        .and_then(|b| decode(b).ok())
+        .unwrap_or(json!({}));
+    let selection = share_fields(&cloud).unwrap_or(ShareSelection {
+        fields: BTreeMap::new(),
+        excluded: Vec::new(),
+    });
+    let fields = &selection.fields;
+    let cloud_fields = fields.len();
+    let mut categories: Vec<String> = FIELDS
+        .iter()
+        .filter(|f| fields.contains_key(&share_key(f)))
+        .map(|f| f.category.to_string())
+        .collect();
+    categories.sort();
+    categories.dedup();
+    // Pacotes compartilhados (.pkn com raw/share.json) não trazem Config;
+    // o vídeo vem de share.video e precisa aparecer no inventário/preview.
+    let video = settings(files)
+        .ok()
+        .and_then(|v| v.get("video").cloned())
+        .filter(|v| !v.is_null())
+        .unwrap_or_else(|| video_view(files));
+    let count = |v: &Value| {
+        v.as_object()
+            .map(|o| o.values().filter(|x| !x.is_null()).count())
+            .unwrap_or(0)
+    };
+    let video_fields = count(&video["display"]) + count(&video["graphics"]);
+    let resolution = match (
+        video["display"]["width"].as_u64(),
+        video["display"]["height"].as_u64(),
+    ) {
+        (Some(width), Some(height)) => Some(Resolution { width, height }),
+        _ => None,
+    };
+    let display_mode = video["display"]["display_mode"].as_str().map(String::from);
+    let includes_bindings = cloud
+        .get("actionMappings")
+        .and_then(Value::as_array)
+        .map(|a| !a.is_empty())
+        .unwrap_or(false);
+    // Só pacotes compartilhados (raw/share.json) têm a projeção restrita;
+    // um .pkn integral carrega a Config e a nuvem completas.
+    let mut excluded = if files.contains_key("raw/share.json") {
+        share_excluded_labels()
+    } else {
+        Vec::new()
+    };
+    for item in selection.excluded {
+        if !excluded.contains(&item) {
+            excluded.push(item);
+        }
+    }
+    Inventory {
+        cloud_fields,
+        video_fields,
+        categories,
+        resolution,
+        display_mode,
+        includes_bindings,
+        excluded,
+    }
+}
 pub fn preview(bytes: &[u8]) -> R<Preview> {
     let p = inspect(bytes)?;
     let existing = crate::profiles::list()?;
+    let duplicate_of = existing
+        .iter()
+        .find(|x| x.id == p.manifest.id || x.name.eq_ignore_ascii_case(&p.manifest.name))
+        .map(|x| x.id.clone());
+    let inventory = build_inventory(&p.files);
+    // Pacote com raw/share.json carrega um perfil originalmente recebido por
+    // código (origem "shared"), não uma importação/captura nativa.
+    let origin = if p.files.contains_key("raw/share.json") {
+        "shared"
+    } else {
+        "imported"
+    };
     Ok(Preview {
-        duplicate: existing
-            .iter()
-            .any(|x| x.id == p.manifest.id || x.name.eq_ignore_ascii_case(&p.manifest.name)),
+        duplicate: duplicate_of.is_some(),
         suggested_name: unique_name(&p.manifest.name, &existing),
         avatar: avatar_data(&p.files, &p.manifest)?,
         edited: p.edited,
+        origin: origin.into(),
+        inventory,
+        duplicate_of,
         manifest: p.manifest,
     })
 }
 pub fn import(bytes: &[u8], name: String) -> R<crate::profiles::Profile> {
     let package = inspect(bytes)?;
     crate::profiles::import_portable(name, package.manifest, package.files)
+}
+
+/// Constrói um pacote `.pkn` sintético e íntegro para o sandbox de dev e para
+/// os testes. Disponível em builds de teste e em `debug_assertions`; nunca é
+/// compilado na build pública/instalador.
+#[cfg(any(debug_assertions, test))]
+pub(crate) fn dev_package(name: &str, cloud: &Value, video_ini: &[u8]) -> R<Vec<u8>> {
+    let mut files = Files::new();
+    files.insert("raw/cloud.txt".into(), encode(cloud)?);
+    files.insert(
+        "raw/Config/WindowsClient/GameUserSettings.ini".into(),
+        video_ini.to_vec(),
+    );
+    let manifest = Manifest {
+        format: "ponkan".into(),
+        format_version: 1,
+        id: Uuid::new_v4().to_string(),
+        name: name.into(),
+        author: Some("pon//kan. dev".into()),
+        description: Some("Perfil fictício do sandbox de desenvolvimento.".into()),
+        avatar: None,
+        created_at: None,
+        updated_at: crate::profiles::timestamp_now()?,
+        app_version: env!("CARGO_PKG_VERSION").into(),
+    };
+    metadata(&manifest)?;
+    files.insert("profile.json".into(), pretty(&manifest)?);
+    let readable = settings(&files)?;
+    files.insert("settings.json".into(), pretty(&readable)?);
+    with_integrity(&mut files)?;
+    let bytes = write_zip(&files)?;
+    inspect(&bytes)?;
+    Ok(bytes)
 }
 // Safe portable cloud application: merge only proven fields into the destination.
 // Unknown and account-specific destination values remain unchanged.
@@ -1176,9 +1672,30 @@ pub fn merge_cloud(source: &str, dest: &str) -> R<String> {
                 }
                 a.push(json!({"settingEnum":f.game,"value":v}));
             } else {
-                continue;
+                // Falha fechada: nunca aplicar o local sem a nuvem correspondente.
+                return Err(format!(
+                    "A nuvem de destino não possui a lista de configurações necessária para '{}'.",
+                    f.game
+                ));
             }
             applied += 1;
+        }
+    }
+    // Carry portable bindings/profile arrays from the source when present and
+    // non-empty. Empty source arrays (e.g. share-encoded clouds carry
+    // actionMappings:[]) must NEVER wipe the destination's bindings. Only arrays
+    // actually present in the source are copied; nothing is invented.
+    for key in [
+        "actionMappings",
+        "axisMappings",
+        "settingsProfiles",
+        "settingsProfileData",
+    ] {
+        if let Some(a) = source.get(key).and_then(Value::as_array) {
+            if !a.is_empty() {
+                target[key] = Value::Array(a.clone());
+                applied += 1;
+            }
         }
     }
     if applied == 0 {
@@ -1220,8 +1737,6 @@ pub fn choose_export(name: &str, bytes: &[u8]) -> R<bool> {
     Ok(true)
 }
 
-
-
 // Share links carry only existing, typed and validated portable settings; no raw account data.
 fn share_key(f: &Field) -> String {
     format!("{}.{}.{}", f.category, f.section, f.key)
@@ -1232,23 +1747,57 @@ pub(crate) fn decode_share_cloud(s: &str) -> R<Value> {
 pub(crate) fn encode_share_cloud(v: &Value) -> R<String> {
     String::from_utf8(encode(v)?).map_err(err)
 }
-pub(crate) fn share_fields(v: &Value) -> R<BTreeMap<String, Value>> {
-    let mut out = BTreeMap::new();
+/// Resultado da projeção para compartilhamento: campos válidos selecionados e
+/// identificadores dos campos presentes no perfil que foram efetivamente
+/// descartados (valor inválido/malformado ou ambíguo).
+pub(crate) struct ShareSelection {
+    pub fields: BTreeMap<String, Value>,
+    pub excluded: Vec<String>,
+}
+pub(crate) fn share_fields(v: &Value) -> R<ShareSelection> {
+    let mut fields = BTreeMap::new();
+    let mut excluded = Vec::new();
     for f in FIELDS {
-        if let Some(x) = locate(v, f) {
-            if valid_value(f, x) {
-                out.insert(
-                    share_key(f),
-                    if f.key == "color" {
-                        color_to_hex(x).ok_or("Cor inválida")?
-                    } else {
-                        x.clone()
-                    },
-                );
-            }
+        let entries: Vec<&Value> = v
+            .get(f.group)
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter(|x| x.get("settingEnum").and_then(Value::as_str) == Some(f.game))
+                    .collect()
+            })
+            .unwrap_or_default();
+        // Campo ausente no perfil não é exclusão: apenas não está definido.
+        if entries.is_empty() {
+            continue;
         }
+        let key = share_key(f);
+        if entries.len() != 1 {
+            excluded.push(key);
+            continue;
+        }
+        let Some(x) = entries[0].get("value") else {
+            excluded.push(key);
+            continue;
+        };
+        if !valid_value(f, x) {
+            excluded.push(key);
+            continue;
+        }
+        let value = if f.key == "color" {
+            match color_to_hex(x) {
+                Some(c) => c,
+                None => {
+                    excluded.push(key);
+                    continue;
+                }
+            }
+        } else {
+            x.clone()
+        };
+        fields.insert(key, value);
     }
-    Ok(out)
+    Ok(ShareSelection { fields, excluded })
 }
 pub(crate) fn share_cloud(fields: &BTreeMap<String, Value>) -> R<Value> {
     let mut out = json!({"floatSettings":[],"boolSettings":[],"intSettings":[],"stringSettings":[],"actionMappings":[]});
@@ -1282,7 +1831,88 @@ pub(crate) fn validate_share_video(fields: &BTreeMap<String, Value>) -> R<()> {
     }
     Ok(())
 }
-pub(crate) fn share_video_fields(root: &Path) -> R<BTreeMap<String, Value>> {
+/// Preview de vídeo de um perfil instalado: (contém vídeo, resolução "L×A").
+/// Lê apenas a árvore armazenada do perfil; resolução/modo são somente leitura.
+pub fn installed_video_preview(config: &Path) -> (bool, Option<serde_json::Value>) {
+    let mut width = None;
+    let mut height = None;
+    let mut has_video = false;
+    let mut stack = vec![config.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if path.extension().and_then(|x| x.to_str()) != Some("ini") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let mut section = String::new();
+            for line in text.lines() {
+                let line = line.trim();
+                if line.starts_with('[') {
+                    section = line.to_string();
+                    continue;
+                }
+                if !video_section_ok(&section) {
+                    continue;
+                }
+                if let Some((k, v)) = line.split_once('=') {
+                    match k.trim() {
+                        "ResolutionSizeX" => {
+                            width = v.trim().parse::<u64>().ok();
+                            has_video = true;
+                        }
+                        "ResolutionSizeY" => {
+                            height = v.trim().parse::<u64>().ok();
+                            has_video = true;
+                        }
+                        "FrameRateLimit" | "bUseVSync" => has_video = true,
+                        k if k.starts_with("sg.") => has_video = true,
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    let resolution = match (width, height) {
+        (Some(w), Some(h)) => Some(json!({ "width": w, "height": h })),
+        _ => None,
+    };
+    (has_video, resolution)
+}
+
+/// Rótulos dos campos de vídeo NÃO portáteis por código (resolução e modo dependem
+/// do computador; monitor/hardware são preservados no destino). Preview de share.
+pub fn share_excluded_labels() -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for &(_raw, group, key) in VIDEO_FIELDS {
+        if group != "display" || matches!(key, "fps_limit" | "vsync") {
+            continue;
+        }
+        let label = match key {
+            "width" | "height" => "Resolução",
+            "display_mode" => "Modo de tela preferencial",
+            "fullscreen_mode" => "Modo de tela ativo",
+            _ => continue,
+        };
+        if !out.iter().any(|x| x == label) {
+            out.push(label.to_string());
+        }
+    }
+    out.push("Monitor e taxa de atualização".into());
+    out.push("Identificadores de hardware".into());
+    out
+}
+
+pub(crate) fn share_video_fields(root: &Path, source_subject: Option<&str>) -> R<ShareSelection> {
     let mut files = Files::new();
     for e in walkdir::WalkDir::new(root).max_depth(3) {
         let e = e.map_err(err)?;
@@ -1309,15 +1939,39 @@ pub(crate) fn share_video_fields(root: &Path) -> R<BTreeMap<String, Value>> {
             fs::read(e.path()).map_err(err)?,
         );
     }
-    let view = video_view(&files);
-    let mut out = BTreeMap::new();
-    for &(raw, group, key) in VIDEO_FIELDS {
-        let v = &view[group][key];
-        if !v.is_null() && safe_video_value(raw, v).is_ok() {
-            out.insert(format!("{group}.{key}"), v.clone());
+    let view = video_view_for(&files, source_subject);
+    let mut fields = BTreeMap::new();
+    let mut excluded = Vec::new();
+    if multiple_account_video_files(&files) {
+        // Várias contas no perfil e sem conta de origem identificável: o INI
+        // escolhido é o global (ou nenhum). Reporta a ambiguidade em vez de
+        // sugerir que o vídeo veio da conta correta.
+        let matched = source_subject.filter(|s| !s.is_empty()).is_some_and(|s| {
+            files.keys().any(|p| {
+                p.split('/').nth(2).is_some_and(|dir| {
+                    dir.get(..36).is_some_and(|h| h.eq_ignore_ascii_case(s))
+                        && (dir.len() == 36 || dir.as_bytes().get(36) == Some(&b'-'))
+                })
+            })
+        });
+        if !matched {
+            excluded.push("video.account_ambiguous".into());
         }
     }
-    Ok(out)
+    for &(raw, group, key) in VIDEO_FIELDS {
+        let v = &view[group][key];
+        if v.is_null() {
+            continue;
+        }
+        if safe_video_value(raw, v).is_ok() {
+            fields.insert(format!("{group}.{key}"), v.clone());
+        } else {
+            // Valor presente mas malformado/fora da faixa segura: descarta
+            // individualmente e reporta, sem abortar o compartilhamento inteiro.
+            excluded.push(format!("video.{group}.{key}"));
+        }
+    }
+    Ok(ShareSelection { fields, excluded })
 }
 pub(crate) fn patch_shared_local(
     root: &Path,
@@ -1344,11 +1998,15 @@ pub(crate) fn patch_shared_local(
         validate_share_video(video)?;
         let mut desired = video_view(&files);
         for (k, v) in video {
-            let (group, key) = k.split_once('.').ok_or("Configuração inválida")?;
-            if desired[group][key].is_null() {
-                return Err("Configuração de vídeo ausente neste computador.".into());
-            }
-            desired[group][key] = v.clone();
+            let &(raw, group, key) = VIDEO_FIELDS
+                .iter()
+                .find(|&&(_, g, key)| format!("{g}.{key}") == *k)
+                .ok_or("Configuração de vídeo não suportada.")?;
+            // Canonicaliza o valor (ex.: fps inteiro → 144.0) para comparar
+            // exatamente com a projeção lida do INI.
+            let canonical = parse_video(raw, &safe_video_value(raw, v)?)
+                .ok_or("Valor de configuração de vídeo inválido.")?;
+            desired[group][key] = canonical;
         }
         patch_video(&mut files, &desired)?;
     }
@@ -1360,4 +2018,555 @@ pub(crate) fn patch_shared_local(
         fs::write(root.join(rel), b).map_err(err)?;
     }
     Ok(())
+}
+
+/// Especificação de FIELDS exposta apenas aos testes (`lab`/matriz de cobertura)
+/// para não duplicar a lista de campos.
+#[cfg(test)]
+pub(crate) fn test_field_specs() -> Vec<(&'static str, &'static str, &'static str, f64, f64)> {
+    FIELDS
+        .iter()
+        .map(|f| (f.group, f.game, f.key, f.min, f.max))
+        .collect()
+}
+
+/// Especificação de VIDEO_FIELDS exposta apenas aos testes.
+#[cfg(test)]
+pub(crate) fn test_video_keys() -> Vec<(&'static str, &'static str, &'static str)> {
+    VIDEO_FIELDS.to_vec()
+}
+
+#[cfg(test)]
+mod tests {
+
+    #[test]
+    fn patch_video_appends_after_ini_without_trailing_newline() {
+        let mut files = Files::new();
+        files.insert("raw/cloud.txt".into(), encode(&sample_cloud()).unwrap());
+        let ini = b"[/Script/ShooterGame.ShooterGameUserSettings]\r\nResolutionSizeX=1920\r\nResolutionSizeY=1080\r\nbUseVSync=False";
+        files.insert(
+            "raw/Config/WindowsClient/GameUserSettings.ini".into(),
+            ini.to_vec(),
+        );
+        let mut desired = video_view(&files);
+        desired["display"]["vsync"] = json!(true);
+        desired["display"]["fps_limit"] = json!(240.0);
+        patch_video(&mut files, &desired).unwrap();
+        let out = String::from_utf8(files["raw/Config/WindowsClient/GameUserSettings.ini"].clone())
+            .unwrap();
+        assert!(out.contains("bUseVSync=True\r\nFrameRateLimit=240.000000\r\n"), "{out:?}");
+        assert_eq!(video_view(&files), desired);
+    }
+
+    #[test]
+    fn shared_package_inventory_counts_share_video() {
+        let cloud = sample_cloud();
+        let decoded = decode_share_cloud(&encode_share_cloud(&cloud).unwrap()).unwrap();
+        let settings = share_fields(&decoded).unwrap().fields;
+        let mut video = BTreeMap::new();
+        video.insert("display.vsync".to_string(), json!(true));
+        video.insert("graphics.shadows".to_string(), json!(2));
+        let share = crate::share::Share {
+            v: 1,
+            name: "Shared".into(),
+            author: None,
+            description: None,
+            settings,
+            video,
+        };
+        let files = shared_files(&share).unwrap();
+        let inv = build_inventory(&files);
+        assert_eq!(inv.video_fields, 2, "vídeo do share deve aparecer no inventário");
+        assert!(inv.cloud_fields >= 1);
+    }
+
+    use super::*;
+
+    const VIDEO: &[u8] =
+        b"[/Script/ShooterGame.ShooterGameUserSettings]\nResolutionSizeX=1920\nResolutionSizeY=1080\n";
+
+    fn sample_cloud() -> Value {
+        json!({
+            "floatSettings": [{ "settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": 0.35 }],
+            "boolSettings": [], "actionMappings": []
+        })
+    }
+
+    fn blob(value: f64) -> String {
+        String::from_utf8(
+            encode(&json!({
+                "floatSettings": [{ "settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": value }],
+                "boolSettings": [], "actionMappings": []
+            }))
+            .unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn valid_package_roundtrip() {
+        let bytes = dev_package("Sandbox", &sample_cloud(), VIDEO).unwrap();
+        let package = inspect(&bytes).unwrap();
+        assert!(!package.edited);
+        assert_eq!(package.manifest.name, "Sandbox");
+        let readable = settings(&package.files).unwrap();
+        assert_eq!(readable["general"]["mouse"]["sensitivity"], json!(0.35));
+    }
+
+    #[test]
+    fn valid_settings_edit_is_applied() {
+        let bytes = dev_package("Sandbox", &sample_cloud(), VIDEO).unwrap();
+        let mut files = read_zip(&bytes).unwrap();
+        let mut readable: Value = serde_json::from_slice(&files["settings.json"]).unwrap();
+        readable["general"]["mouse"]["sensitivity"] = json!(0.5);
+        files.insert(
+            "settings.json".into(),
+            serde_json::to_vec_pretty(&readable).unwrap(),
+        );
+        let package = inspect(&write_zip(&files).unwrap()).unwrap();
+        assert!(package.edited);
+        assert_eq!(
+            settings(&package.files).unwrap()["general"]["mouse"]["sensitivity"],
+            json!(0.5)
+        );
+    }
+
+    #[test]
+    fn out_of_range_edit_is_rejected() {
+        let bytes = dev_package("Sandbox", &sample_cloud(), VIDEO).unwrap();
+        let mut files = read_zip(&bytes).unwrap();
+        let mut readable: Value = serde_json::from_slice(&files["settings.json"]).unwrap();
+        readable["general"]["mouse"]["sensitivity"] = json!(999.0);
+        files.insert(
+            "settings.json".into(),
+            serde_json::to_vec_pretty(&readable).unwrap(),
+        );
+        assert!(inspect(&write_zip(&files).unwrap()).is_err());
+    }
+
+    #[test]
+    fn tampered_raw_file_is_rejected() {
+        let bytes = dev_package("Sandbox", &sample_cloud(), VIDEO).unwrap();
+        let mut files = read_zip(&bytes).unwrap();
+        files.insert("raw/cloud.txt".into(), b"tampered".into());
+        let error = inspect(&write_zip(&files).unwrap()).err().unwrap();
+        assert!(error.contains("modificado ou corrompido"), "{error}");
+    }
+
+    #[test]
+    fn disallowed_file_is_rejected() {
+        let bytes = dev_package("Sandbox", &sample_cloud(), VIDEO).unwrap();
+        let mut files = read_zip(&bytes).unwrap();
+        files.insert("evil.exe".into(), b"x".into());
+        assert!(inspect(&write_zip(&files).unwrap()).is_err());
+    }
+
+    #[test]
+    fn merge_preserves_unshared_destination_fields() {
+        let source = blob(0.5);
+        let dest = String::from_utf8(
+            encode(&json!({
+                "floatSettings": [
+                    { "settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": 0.3 },
+                    { "settingEnum": "EAresFloatSettingName::SomeOtherSetting", "value": 0.9 }
+                ],
+                "boolSettings": [], "actionMappings": []
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let merged = merge_cloud(&source, &dest).unwrap();
+        let value: Value = decode(merged.as_bytes()).unwrap();
+        let floats = value["floatSettings"].as_array().unwrap();
+        let sensitivity = floats
+            .iter()
+            .find(|f| f["settingEnum"] == "EAresFloatSettingName::MouseSensitivity")
+            .unwrap();
+        assert_eq!(sensitivity["value"], json!(0.5));
+        assert!(floats
+            .iter()
+            .any(|f| f["settingEnum"] == "EAresFloatSettingName::SomeOtherSetting"));
+    }
+
+    #[test]
+    fn share_cloud_encode_decode_roundtrip() {
+        let cloud = json!({
+            "floatSettings": [
+                { "settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": 0.5 }
+            ],
+            "boolSettings": [], "intSettings": [], "stringSettings": [],
+            "actionMappings": []
+        });
+        let fields = share_fields(&cloud).unwrap().fields;
+        let rebuilt = share_cloud(&fields).unwrap();
+        let encoded = encode_share_cloud(&rebuilt).unwrap();
+        let decoded = decode_share_cloud(&encoded).unwrap();
+        assert_eq!(decoded, rebuilt);
+        // Payload malformado é rejeitado sem panic.
+        assert!(decode_share_cloud("!!!invalid-base64!!!").is_err());
+    }
+
+    #[test]
+    fn merge_carries_nonempty_bindings() {
+        let source = String::from_utf8(
+            encode(&json!({
+                "floatSettings": [{ "settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": 0.5 }],
+                "boolSettings": [],
+                "actionMappings": [{ "name": "Ability1", "key": "Q", "bindIndex": 0 }]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let dest = String::from_utf8(
+            encode(&json!({
+                "floatSettings": [{ "settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": 0.3 }],
+                "boolSettings": [],
+                "actionMappings": [{ "name": "Ability1", "key": "C", "bindIndex": 0 }]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let merged = merge_cloud(&source, &dest).unwrap();
+        let value: Value = decode(merged.as_bytes()).unwrap();
+        assert_eq!(value["actionMappings"][0]["key"], json!("Q"));
+    }
+
+    #[test]
+    fn merge_empty_bindings_do_not_wipe_destination() {
+        // share-encoded clouds carry actionMappings:[] — must not wipe dest bindings.
+        let source = blob(0.5);
+        let dest = String::from_utf8(
+            encode(&json!({
+                "floatSettings": [{ "settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": 0.3 }],
+                "boolSettings": [],
+                "actionMappings": [{ "name": "Ability1", "key": "C", "bindIndex": 0 }]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let merged = merge_cloud(&source, &dest).unwrap();
+        let value: Value = decode(merged.as_bytes()).unwrap();
+        assert_eq!(value["actionMappings"].as_array().unwrap().len(), 1);
+        assert_eq!(value["actionMappings"][0]["key"], json!("C"));
+    }
+
+    #[test]
+    fn edited_package_integrity_is_consistent() {
+        let bytes = dev_package("Sandbox", &sample_cloud(), VIDEO).unwrap();
+        let mut files = read_zip(&bytes).unwrap();
+        let mut readable: Value = serde_json::from_slice(&files["settings.json"]).unwrap();
+        readable["general"]["mouse"]["sensitivity"] = json!(0.5);
+        files.insert(
+            "settings.json".into(),
+            serde_json::to_vec_pretty(&readable).unwrap(),
+        );
+        let package = inspect(&write_zip(&files).unwrap()).unwrap();
+        assert!(package.edited);
+        // N5: pacote patcheado autoconsistente — re-inspecionar não acusa corrupção.
+        let again = inspect(&write_zip(&package.files).unwrap()).unwrap();
+        assert_eq!(
+            settings(&again.files).unwrap()["general"]["mouse"]["sensitivity"],
+            json!(0.5)
+        );
+    }
+
+    #[test]
+    fn share_fields_reports_dropped_and_tolerates_malformed_color() {
+        let cloud = json!({
+            "floatSettings": [
+                {"settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": 0.5},
+                {"settingEnum": "EAresFloatSettingName::MinimapSize", "value": 99.0}
+            ],
+            "boolSettings": [],
+            "stringSettings": [
+                {"settingEnum": "EAresStringSettingName::CrosshairColor", "value": "(R=999,G=0,B=0,A=255)"}
+            ],
+            "actionMappings": []
+        });
+        let selection = share_fields(&cloud).unwrap();
+        assert!(selection.fields.contains_key("general.mouse.sensitivity"));
+        assert!(!selection.fields.contains_key("general.minimap.size"));
+        assert!(!selection.fields.contains_key("crosshair.primary.color"));
+        assert!(selection
+            .excluded
+            .iter()
+            .any(|x| x == "general.minimap.size"));
+        assert!(selection
+            .excluded
+            .iter()
+            .any(|x| x == "crosshair.primary.color"));
+        // Um valor malformado é descartado individualmente; o restante segue.
+        let rebuilt = share_cloud(&selection.fields).unwrap();
+        assert_eq!(rebuilt["floatSettings"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn share_video_fields_reports_invalid_individual_values() {
+        let dir = crate::testutil::TempDir::new("share-video");
+        let root = dir.path().join(format!("{}-ap", Uuid::new_v4()));
+        let path = root.join("WindowsClient/GameUserSettings.ini");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(
+            &path,
+            b"[/Script/Engine.GameUserSettings]\nFrameRateLimit=15.0\nbUseVSync=True\nsg.ShadowQuality=5\n",
+        )
+        .unwrap();
+        let selection = share_video_fields(&root, None).unwrap();
+        assert!(selection.fields.contains_key("display.vsync"));
+        assert!(!selection.fields.contains_key("display.fps_limit"));
+        assert!(!selection.fields.contains_key("graphics.shadows"));
+        assert!(selection
+            .excluded
+            .iter()
+            .any(|x| x == "video.display.fps_limit"));
+        assert!(selection
+            .excluded
+            .iter()
+            .any(|x| x == "video.graphics.shadows"));
+    }
+
+    #[test]
+    fn package_inventory_lists_fields_dropped_by_share_projection() {
+        let mut files = Files::new();
+        files.insert(
+            "raw/cloud.txt".into(),
+            encode(&json!({
+                "floatSettings": [
+                    {"settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": 0.5},
+                    {"settingEnum": "EAresFloatSettingName::MinimapSize", "value": 99.0}
+                ],
+                "boolSettings": [], "actionMappings": []
+            }))
+            .unwrap(),
+        );
+        let inventory = build_inventory(&files);
+        assert_eq!(inventory.cloud_fields, 1);
+        assert!(inventory
+            .excluded
+            .iter()
+            .any(|x| x == "general.minimap.size"));
+    }
+
+    #[test]
+    fn inventory_categories_use_shared_keys() {
+        let mut files = Files::new();
+        files.insert(
+            "raw/cloud.txt".into(),
+            encode(&json!({
+                "floatSettings": [
+                    {"settingEnum": "EAresFloatSettingName::MouseSensitivity", "value": 0.5},
+                    {"settingEnum": "EAresFloatSettingName::MinimapSize", "value": 99.0}
+                ],
+                "boolSettings": [
+                    {"settingEnum": "EAresBoolSettingName::LeftHanded", "value": true}
+                ],
+                "stringSettings": [
+                    {"settingEnum": "EAresStringSettingName::CrosshairColor", "value": "(R=1,G=2,B=3,A=255)"}
+                ],
+                "intSettings": [], "actionMappings": []
+            }))
+            .unwrap(),
+        );
+        let inventory = build_inventory(&files);
+        assert_eq!(inventory.cloud_fields, 3);
+        assert_eq!(inventory.categories, vec!["crosshair", "general"]);
+        assert!(inventory
+            .excluded
+            .iter()
+            .any(|x| x == "general.minimap.size"));
+    }
+
+    fn all_fields_selection() -> (ShareSelection, Value) {
+        let mut cloud = json!({
+            "floatSettings": [], "boolSettings": [], "intSettings": [],
+            "stringSettings": [], "actionMappings": []
+        });
+        for f in FIELDS {
+            let value = if f.group == "boolSettings" {
+                json!(true)
+            } else if f.group == "intSettings" {
+                json!(f.min as i64)
+            } else if f.group == "stringSettings" {
+                if f.key == "color" {
+                    hex_to_color(&json!("#FF8040FF")).unwrap()
+                } else {
+                    json!("Mira Sandbox")
+                }
+            } else if f.min == 0.0 && f.max == 1.0 {
+                json!(0.5)
+            } else {
+                json!((f.min + f.max) / 2.0)
+            };
+            cloud[f.group]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"settingEnum": f.game, "value": value}));
+        }
+        let selection = share_fields(&cloud).unwrap();
+        assert!(selection.excluded.is_empty(), "{:?}", selection.excluded);
+        (selection, cloud)
+    }
+
+    #[test]
+    fn share_projection_covers_every_field_and_rebuilds_cloud() {
+        let (selection, _) = all_fields_selection();
+        assert_eq!(selection.fields.len(), FIELDS.len());
+        let rebuilt = share_cloud(&selection.fields).unwrap();
+        let back = share_fields(&rebuilt).unwrap();
+        assert!(back.excluded.is_empty());
+        assert_eq!(back.fields, selection.fields);
+    }
+
+    #[test]
+    fn shared_apply_patches_every_cloud_field_and_safe_video_locally() {
+        let (selection, _) = all_fields_selection();
+        let cloud = share_cloud(&selection.fields).unwrap();
+        let account = format!("{}-ap", Uuid::new_v4());
+        let src = crate::testutil::TempDir::new("share-src");
+        let src_ini = src
+            .path()
+            .join(&account)
+            .join("WindowsClient/GameUserSettings.ini");
+        fs::create_dir_all(src_ini.parent().unwrap()).unwrap();
+        let mut ini = String::from("[/Script/ShooterGame.ShooterGameUserSettings]\n");
+        for &(raw, _group, _key) in VIDEO_FIELDS {
+            let value = match raw {
+                "ResolutionSizeX" => "1920",
+                "ResolutionSizeY" => "1080",
+                "FrameRateLimit" => "144.0",
+                "PreferredFullscreenMode" => "1",
+                "FullscreenMode" => "0",
+                "bUseVSync" => "True",
+                r if r.starts_with("sg.") => "4",
+                _ => continue,
+            };
+            ini.push_str(&format!("{raw}={value}\n"));
+        }
+        fs::write(&src_ini, &ini).unwrap();
+        let vsel = share_video_fields(src.path(), None).unwrap();
+        assert_eq!(vsel.fields.len(), 12);
+        for excluded in [
+            "video.display.width",
+            "video.display.height",
+            "video.display.display_mode",
+            "video.display.fullscreen_mode",
+        ] {
+            assert!(vsel.excluded.iter().any(|x| x == excluded), "{excluded}");
+            assert!(!vsel.fields.contains_key(excluded.trim_start_matches("video.")));
+        }
+        let dst = crate::testutil::TempDir::new("share-dst");
+        let acc = dst.path().join(&account);
+        fs::create_dir_all(acc.join("Windows")).unwrap();
+        fs::create_dir_all(acc.join("WindowsClient")).unwrap();
+        fs::write(
+            acc.join("Windows/RiotUserSettings.ini"),
+            "[Settings]\nOtherKey=Keep\n",
+        )
+        .unwrap();
+        let mut dst_ini = String::from("[/Script/ShooterGame.ShooterGameUserSettings]\n");
+        for &(raw, _group, _key) in VIDEO_FIELDS {
+            let value = match raw {
+                "ResolutionSizeX" => "2560",
+                "ResolutionSizeY" => "1440",
+                "FrameRateLimit" => "60.0",
+                "PreferredFullscreenMode" | "FullscreenMode" => "2",
+                "bUseVSync" => "False",
+                r if r.starts_with("sg.") => "1",
+                _ => continue,
+            };
+            dst_ini.push_str(&format!("{raw}={value}\n"));
+        }
+        fs::write(acc.join("WindowsClient/GameUserSettings.ini"), &dst_ini).unwrap();
+        patch_shared_local(dst.path(), &account, &cloud, &vsel.fields).unwrap();
+        let local = fs::read_to_string(acc.join("Windows/RiotUserSettings.ini")).unwrap();
+        assert!(local.contains("OtherKey=Keep"));
+        let map: BTreeMap<String, String> = local
+            .lines()
+            .filter_map(|l| l.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())))
+            .collect();
+        for f in FIELDS {
+            let v = locate(&cloud, f).expect("campo no cloud do share");
+            let expected = if let Some(b) = v.as_bool() {
+                (if b { "True" } else { "False" }).to_string()
+            } else if let Some(s) = v.as_str() {
+                s.to_string()
+            } else if v.is_i64() || v.is_u64() {
+                v.to_string()
+            } else if let Some(n) = v.as_f64() {
+                format!("{n:.6}")
+            } else {
+                v.to_string()
+            };
+            assert_eq!(
+                map.get(f.game).map(String::as_str),
+                Some(expected.as_str()),
+                "campo {} não aplicado localmente",
+                f.game
+            );
+        }
+        let applied = fs::read_to_string(acc.join("WindowsClient/GameUserSettings.ini")).unwrap();
+        for expected in [
+            "FrameRateLimit=144.000000",
+            "bUseVSync=True",
+            "sg.ShadowQuality=4",
+        ] {
+            assert!(applied.contains(expected), "{expected} em {applied}");
+        }
+        for kept in [
+            "ResolutionSizeX=2560",
+            "ResolutionSizeY=1440",
+            "PreferredFullscreenMode=2",
+            "FullscreenMode=2",
+        ] {
+            assert!(applied.contains(kept), "{kept} em {applied}");
+        }
+    }
+
+    #[test]
+    fn test_helpers_expose_field_and_video_specs() {
+        let specs = test_field_specs();
+        assert_eq!(specs.len(), FIELDS.len());
+        assert!(specs.iter().all(|(g, game, key, min, max)| {
+            !g.is_empty() && !game.is_empty() && !key.is_empty() && *min <= *max
+        }));
+        let keys = test_video_keys();
+        assert_eq!(keys.len(), VIDEO_FIELDS.len());
+        assert_eq!(keys.len(), 16);
+    }
+
+    #[test]
+    fn share_video_prefers_source_account_and_reports_ambiguity() {
+        let dir = crate::testutil::TempDir::new("share-multi");
+        let root = dir.path();
+        let a = Uuid::new_v4().to_string();
+        let b = Uuid::new_v4().to_string();
+        let write = |subject: &str, fps: &str, vsync: &str| {
+            let p = root.join(format!("{subject}-ap/WindowsClient/GameUserSettings.ini"));
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(
+                &p,
+                format!("[/Script/Engine.GameUserSettings]\nFrameRateLimit={fps}\nbUseVSync={vsync}\n"),
+            )
+            .unwrap();
+        };
+        write(&a, "240.0", "True");
+        write(&b, "60.0", "False");
+        fs::create_dir_all(root.join("WindowsClient")).unwrap();
+        fs::write(
+            root.join("WindowsClient/GameUserSettings.ini"),
+            b"[/Script/Engine.GameUserSettings]\nFrameRateLimit=120.0\nbUseVSync=False\n",
+        )
+        .unwrap();
+        // Conta de origem conhecida: usa o INI daquela conta, não o global.
+        let sel_a = share_video_fields(root, Some(&a)).unwrap();
+        assert_eq!(sel_a.fields.get("display.fps_limit"), Some(&json!(240.0)));
+        assert_eq!(sel_a.fields.get("display.vsync"), Some(&json!(true)));
+        assert!(!sel_a.excluded.iter().any(|x| x == "video.account_ambiguous"));
+        let sel_b = share_video_fields(root, Some(&b)).unwrap();
+        assert_eq!(sel_b.fields.get("display.fps_limit"), Some(&json!(60.0)));
+        // Sem conta identificável: não silencia a ambiguidade.
+        let sel_none = share_video_fields(root, None).unwrap();
+        assert!(sel_none.excluded.iter().any(|x| x == "video.account_ambiguous"));
+        assert_eq!(sel_none.fields.get("display.fps_limit"), Some(&json!(120.0)));
+    }
 }

@@ -4,6 +4,7 @@ use reqwest::{redirect::Policy, Client, Url};
 use serde::Deserialize;
 use std::{
     fs,
+    path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -16,7 +17,7 @@ const RATE: &str = "Limite do is.gd atingido. Aguarde um minuto.";
 const BAD: &str = "Código de perfil inválido ou incompatível.";
 const MISSING: &str = "Código não encontrado ou indisponível.";
 static COOLDOWN: Mutex<Option<Instant>> = Mutex::new(None);
-static CACHE: Mutex<Option<(String, String)>> = Mutex::new(None);
+static CACHE: Mutex<Option<(String, String, String)>> = Mutex::new(None);
 pub(super) fn name_part(name: &str) -> String {
     name.nfd()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
@@ -147,6 +148,19 @@ fn rate_limit() -> String {
     }
     RATE.into()
 }
+fn network_allowed() -> R<()> {
+    // Dev Sandbox nunca cria links públicos reais no is.gd; o Dev Live
+    // (PONKAN_ENV=live) é a ativação deliberada da rede real. Payloads PKN1
+    // continuam importando offline em qualquer ambiente.
+    #[cfg(debug_assertions)]
+    if !crate::dev_env::is_live() {
+        return Err(
+            "Compartilhamento is.gd desativado no Dev Sandbox (use o Dev Live: npm run desktop:live)."
+                .into(),
+        );
+    }
+    Ok(())
+}
 fn client() -> R<Client> {
     Client::builder()
         .https_only(true)
@@ -201,45 +215,162 @@ async fn lookup(c: &Client, alias: &str) -> R<String> {
     let u = response(r).await?.url.ok_or(BAD)?;
     destination_payload(&u)
 }
-fn cache_file(payload: &str) -> R<std::path::PathBuf> {
-    Ok(profiles::data_root()?
-        .join("share-codes-v2")
-        .join(format!("{}.txt", digest(payload.as_bytes()))))
+fn cache_file_at(root: &Path, payload: &str) -> PathBuf {
+    root.join("share-codes-v2")
+        .join(format!("{}.txt", digest(payload.as_bytes())))
 }
-fn cached(payload: &str, name: &str) -> Option<String> {
-    let file = cache_file(payload).ok()?;
-    let s = fs::read_to_string(file).ok()?;
+fn cached_at(root: &Path, payload: &str, name: &str) -> Option<String> {
+    let s = fs::read_to_string(cache_file_at(root, payload)).ok()?;
     let a = parse_code(&s).ok()?;
     let symbol = s.chars().last()?;
     (format_code(name, a, symbol).ok()?.as_str() == s).then_some(s)
 }
-fn remember(payload: &str, code: &str) {
-    if let Ok(file) = cache_file(payload) {
-        if let Some(parent) = file.parent() {
-            if fs::create_dir_all(parent).is_ok() {
-                let tmp = parent.join(format!("{}.tmp", Uuid::new_v4()));
-                if fs::write(&tmp, code).is_ok() {
-                    let _ = fs::rename(&tmp, &file);
-                }
-                let _ = fs::remove_file(tmp);
+fn remember_at(root: &Path, payload: &str, code: &str) {
+    let file = cache_file_at(root, payload);
+    if let Some(parent) = file.parent() {
+        if fs::create_dir_all(parent).is_ok() {
+            let tmp = parent.join(format!("{}.tmp", Uuid::new_v4()));
+            if fs::write(&tmp, code).is_ok() {
+                let _ = fs::rename(&tmp, &file);
             }
+            let _ = fs::remove_file(tmp);
         }
     }
 }
+fn cached(payload: &str, name: &str) -> Option<String> {
+    cached_at(&profiles::data_root().ok()?, payload, name)
+}
+fn remember(payload: &str, code: &str) {
+    if let Ok(root) = profiles::data_root() {
+        remember_at(&root, payload, code);
+    }
+}
+
+/// Link curto simulado do Dev Sandbox. Nunca é criado em produção/Dev Live.
+#[cfg(any(debug_assertions, test))]
+#[derive(serde::Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SandboxLink {
+    alias: String,
+    payload: String,
+    url: String,
+}
+
+#[cfg(any(debug_assertions, test))]
+fn sandbox_link_path(root: &Path, alias: &str) -> R<PathBuf> {
+    if !valid_alias(alias) {
+        return Err(BAD.into());
+    }
+    Ok(root
+        .join("sandbox")
+        .join("short-links")
+        .join(format!("{alias}.json")))
+}
+
+#[cfg(any(debug_assertions, test))]
+fn sandbox_alias(payload: &str) -> String {
+    let h = digest(payload.as_bytes());
+    format!("sbx{}", &h[..8])
+}
+
+#[cfg(any(debug_assertions, test))]
+fn sandbox_symbol(payload: &str) -> char {
+    let h = digest(payload.as_bytes());
+    let n = u8::from_str_radix(&h[8..10], 16).unwrap_or(0) as usize;
+    SYMBOLS[n % SYMBOLS.len()] as char
+}
+
+/// Publica no armazenamento simulado do sandbox e devolve o código curto
+/// determinístico (`pkn.<nome>!<alias><símbolo>`), sem tocar na rede.
+#[cfg(any(debug_assertions, test))]
+pub(super) fn sandbox_publish_at(root: &Path, name: &str, payload: &str) -> R<String> {
+    let alias = sandbox_alias(payload);
+    let code = format_code(name, &alias, sandbox_symbol(payload))?;
+    // `destination` valida o payload (decode) e o limite da URL transportadora.
+    let url = destination(payload)?;
+    let link = SandboxLink {
+        alias: alias.clone(),
+        payload: payload.to_owned(),
+        url,
+    };
+    crate::trash::atomic_json(&sandbox_link_path(root, &alias)?, &link)?;
+    remember_at(root, payload, &code);
+    Ok(code)
+}
+
+/// Resolve um código curto no Dev Sandbox lendo apenas o armazenamento local.
+/// Arquivo ausente ou ilegível equivale a alias inexistente no is.gd (MISSING).
+#[cfg(any(debug_assertions, test))]
+pub(super) fn sandbox_resolve_at(root: &Path, alias: &str) -> R<String> {
+    let path = sandbox_link_path(root, alias)?;
+    let raw = match fs::read(&path) {
+        Ok(b) => b,
+        Err(_) => return Err(MISSING.into()),
+    };
+    if raw.len() > 64 * 1024 {
+        return Err(MISSING.into());
+    }
+    let link: SandboxLink = serde_json::from_slice(&raw).map_err(|_| MISSING)?;
+    if link.alias != alias {
+        return Err(MISSING.into());
+    }
+    let payload = destination_payload(&link.url)?;
+    if payload != link.payload {
+        return Err(BAD.into());
+    }
+    Ok(payload)
+}
+fn cache_scope() -> String {
+    #[cfg(debug_assertions)]
+    let env = if crate::dev_env::is_sandbox() {
+        "sandbox"
+    } else {
+        "live"
+    };
+    #[cfg(not(debug_assertions))]
+    let env = "release";
+    let root = profiles::data_root()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    format!("{env}|{root}")
+}
+
 pub(crate) async fn generate(id: &str) -> R<String> {
     let payload = make(id)?;
     let profile = decode(&payload)?;
+    let scope = cache_scope();
     if let Ok(g) = CACHE.lock() {
-        if let Some((p, c)) = &*g {
-            if p == &payload {
+        if let Some((s, p, c)) = &*g {
+            if s == &scope && p == &payload {
                 return Ok(c.clone());
             }
         }
     }
     if let Some(code) = cached(&payload, &profile.name) {
+        // Códigos simulados do sandbox (alias `sbx…`) só valem no sandbox;
+        // em Dev Live/produção o cache é ignorado e um código real é criado.
+        #[cfg(debug_assertions)]
+        let sandbox_env = crate::dev_env::is_sandbox();
+        #[cfg(not(debug_assertions))]
+        let sandbox_env = false;
+        let sandbox_code = parse_code(&code)
+            .map(|a| a.starts_with("sbx"))
+            .unwrap_or(false);
+        if !sandbox_code || sandbox_env {
+            return Ok(code);
+        }
+    }
+    #[cfg(debug_assertions)]
+    if crate::dev_env::is_sandbox() {
+        let root = profiles::data_root()?;
+        let code = sandbox_publish_at(&root, &profile.name, &payload)?;
+        if let Ok(mut g) = CACHE.lock() {
+            *g = Some((scope, payload, code.clone()));
+        }
         return Ok(code);
     }
     let url = destination(&payload)?;
+    network_allowed()?;
     check_cooldown()?;
     let c = client()?;
     // POST keeps the profile out of the request URL and preserves its fragment.
@@ -269,7 +400,7 @@ pub(crate) async fn generate(id: &str) -> R<String> {
     let code = format_code(&profile.name, alias, symbol)?;
     remember(&payload, &code);
     if let Ok(mut g) = CACHE.lock() {
-        *g = Some((payload, code.clone()));
+        *g = Some((scope, payload, code.clone()));
     }
     Ok(code)
 }
@@ -281,11 +412,159 @@ pub(crate) async fn import(input: &str) -> R<Profile> {
     let p = match local_payload(input)? {
         Some(p) => p,
         None => {
-            let alias = extract_alias(input)?;
-            let c = client()?;
-            lookup(&c, &alias).await?
+            #[cfg(debug_assertions)]
+            let sandbox = crate::dev_env::is_sandbox();
+            #[cfg(not(debug_assertions))]
+            let sandbox = false;
+            if sandbox {
+                #[cfg(debug_assertions)]
+                {
+                    let alias = if input.starts_with("pkn.") || input.starts_with("pkn!") {
+                        parse_code(input)?.to_owned()
+                    } else {
+                        extract_alias(input)?
+                    };
+                    let root = profiles::data_root()?;
+                    sandbox_resolve_at(&root, &alias)?
+                }
+                #[cfg(not(debug_assertions))]
+                unreachable!()
+            } else {
+                network_allowed()?;
+                let alias = extract_alias(input)?;
+                let c = client()?;
+                lookup(&c, &alias).await?
+            }
         }
     };
     // Same validated, deduplicating local import as the legacy protocol.
     import_at(&profiles::data_root()?, &decode(&p)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testutil::TempDir;
+    use std::collections::BTreeMap;
+
+    fn sample_payload() -> String {
+        let share = super::super::Share {
+            v: 1,
+            name: "Sandbox".into(),
+            author: None,
+            description: None,
+            settings: BTreeMap::from([(
+                "general.mouse.sensitivity".to_string(),
+                serde_json::json!(0.5),
+            )]),
+            video: BTreeMap::new(),
+        };
+        super::super::encode(&share).unwrap()
+    }
+
+    #[test]
+    fn sandbox_publish_is_deterministic_and_resolves_without_network() {
+        let tmp = TempDir::new("short-sandbox");
+        let root = tmp.path();
+        let payload = sample_payload();
+        let alias = sandbox_alias(&payload);
+        assert!(valid_alias(&alias));
+        let code = sandbox_publish_at(root, "Sandbox", &payload).unwrap();
+        assert_eq!(parse_code(&code).unwrap(), alias);
+        // Gerar duas vezes é idempotente: mesmo código e arquivo reescrito atomicamente.
+        assert_eq!(sandbox_publish_at(root, "Sandbox", &payload).unwrap(), code);
+        let path = root
+            .join("sandbox")
+            .join("short-links")
+            .join(format!("{alias}.json"));
+        let raw = fs::read(&path).unwrap();
+        let link: SandboxLink = serde_json::from_slice(&raw).unwrap();
+        assert_eq!(link.alias, alias);
+        assert_eq!(link.payload, payload);
+        assert_eq!(link.url, destination(&payload).unwrap());
+        // Resolução simulada lê o mesmo payload sem rede.
+        assert_eq!(sandbox_resolve_at(root, &alias).unwrap(), payload);
+        // Cache local gravado com o código gerado.
+        assert_eq!(
+            cached_at(root, &payload, "Sandbox").as_deref(),
+            Some(code.as_str())
+        );
+        // Fluxo normal de importação a partir do payload resolvido.
+        let profile = import_at(root, &decode(&payload).unwrap()).unwrap();
+        assert_eq!(profile.shared, Some(true));
+        assert_eq!(profile.portable, Some(true));
+    }
+
+    #[test]
+    fn sandbox_missing_or_corrupt_link_fails_as_expected() {
+        let tmp = TempDir::new("short-missing");
+        let root = tmp.path();
+        // Alias inexistente → MISSING (sem rede).
+        assert_eq!(
+            sandbox_resolve_at(root, "sbxdeadbeef").unwrap_err(),
+            MISSING
+        );
+        // Alias inválido/path traversal → código inválido.
+        assert_eq!(sandbox_resolve_at(root, "../evil").unwrap_err(), BAD);
+        // Arquivo presente porém corrompido equivale a link indisponível → MISSING.
+        let payload = sample_payload();
+        let alias = sandbox_alias(&payload);
+        let path = root
+            .join("sandbox")
+            .join("short-links")
+            .join(format!("{alias}.json"));
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, b"{not json").unwrap();
+        assert_eq!(sandbox_resolve_at(root, &alias).unwrap_err(), MISSING);
+        // JSON válido mas com payload divergente da URL → BAD (payload incoerente).
+        let tampered = serde_json::json!({
+            "alias": alias,
+            "payload": "PKN1.divergente",
+            "url": destination(&payload).unwrap()
+        });
+        fs::write(&path, serde_json::to_vec(&tampered).unwrap()).unwrap();
+        assert_eq!(sandbox_resolve_at(root, &alias).unwrap_err(), BAD);
+        // Alias do arquivo diferente do solicitado → MISSING (link inválido).
+        let mismatched = serde_json::json!({
+            "alias": "sbx00000000",
+            "payload": payload,
+            "url": destination(&payload).unwrap()
+        });
+        fs::write(&path, serde_json::to_vec(&mismatched).unwrap()).unwrap();
+        assert_eq!(sandbox_resolve_at(root, &alias).unwrap_err(), MISSING);
+    }
+
+    #[test]
+    fn invalid_or_absent_cache_is_not_reused() {
+        let tmp = TempDir::new("short-cache");
+        let root = tmp.path();
+        let payload = sample_payload();
+        // Sem cache → None.
+        assert!(cached_at(root, &payload, "Sandbox").is_none());
+        // Cache com código malformado (símbolo fora de SYMBOLS) → ignorado.
+        remember_at(root, &payload, "pkn.Sandb!abcdeX");
+        assert!(cached_at(root, &payload, "Sandbox").is_none());
+        // Cache válido → reaproveitado.
+        let code = sandbox_publish_at(root, "Sandbox", &payload).unwrap();
+        assert_eq!(
+            cached_at(root, &payload, "Sandbox").as_deref(),
+            Some(code.as_str())
+        );
+    }
+
+    #[test]
+    fn sandbox_code_import_path_parses_short_code() {
+        // O ramo sandbox de import aceita o código curto no formato pkn.<nome>!alias+símbolo.
+        let tmp = TempDir::new("short-code");
+        let root = tmp.path();
+        let payload = sample_payload();
+        let code = sandbox_publish_at(root, "Sandbox", &payload).unwrap();
+        let alias = if code.starts_with("pkn.") || code.starts_with("pkn!") {
+            parse_code(&code).unwrap().to_owned()
+        } else {
+            panic!("código inesperado: {code}");
+        };
+        assert_eq!(parse_code(&code).unwrap(), alias);
+        assert_eq!(sandbox_resolve_at(root, &alias).unwrap(), payload);
+    }
 }

@@ -11,8 +11,11 @@
     "core:event:allow-unlisten",
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
     "core:window:allow-close",
     "allow-list-profiles",
+    "allow-dev-environment",
     "allow-save-profile",
     "allow-apply-profile",
     "allow-matching-profiles",
@@ -22,6 +25,8 @@
     "allow-restore-trash",
     "allow-purge-trash",
     "allow-generate-share-code",
+    "allow-share-payload",
+    "allow-open-github",
     "allow-clipboard-read-text",
     "allow-clipboard-write-text",
     "allow-import-share-code",
@@ -32,6 +37,14 @@
     "allow-import-pkn",
     "allow-cancel-pkn",
     "allow-desktop-preferences",
-    "allow-update-desktop-preference"
+    "allow-update-desktop-preference",
+    "allow-store-snapshot",
+    "allow-apply-preview",
+    "allow-share-preview",
+    "allow-apply-recovery-status",
+    "allow-resolve-apply-recovery",
+    "allow-retry-apply-recovery",
+    "allow-save-recovery-status",
+    "allow-recover-save-profiles"
   ]
 }

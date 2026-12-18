@@ -10,10 +10,16 @@ import type {
   MainPage,
   TrashEntry,
   TrashConfirmation,
+  ApplyPreview,
+  MatchState,
+  ProfileMatch,
+  RecoveryStatus,
+  RecoveryAction,
 } from "./types";
 import { preferenceKey, readPreference } from "./preferences";
 import { HomePage } from "./pages/HomePage";
-import { SettingsPage } from "./pages/SettingsPage";
+import { SettingsPage } from "@/pages/SettingsPage";
+import { StorePage } from "@/pages/StorePage";
 import { ProfileRow } from "./components/ProfileRow";
 import { AppContextMenu, readClipboard, writeClipboard } from "./AppContextMenu";
 import type { Action } from "./contextPolicy";
@@ -35,7 +41,7 @@ import {
   FileDown,
   House,
   ArrowLeft,
-  Info,
+  X,
   ArrowDownAZ,
   ArrowDownZA,
   Clock,
@@ -43,6 +49,8 @@ import {
   Share2,
   Clipboard,
   Copy,
+  ShieldAlert,
+  Archive,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -53,7 +61,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { readLanguage, translate, notificationError, type Language } from "./i18n";
+import {
+  readLanguage,
+  translate,
+  translateError,
+  notificationError,
+  type Language,
+} from "./i18n";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyContent } from "@/components/ui/empty";
 import ponkanEmpty from "./ponkan-empty-hd.webp";
 import ponkanEmptyLight from "./ponkan-empty-light.png";
@@ -62,6 +76,7 @@ import { Item, ItemGroup, ItemMedia, ItemContent, ItemTitle } from "@/components
 
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -87,8 +102,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Toaster } from "@/components/ui/sonner";
 import ponkanLogo from "./ponkan-logo.png";
+import ponkanLogoLight from "./ponkan-logo-light.png";
 import { TitleBar } from "./TitleBar";
-import { loadProfileImage, removeProfileImage, saveProfileImage } from "./profileImages";
+import {
+  loadProfileImage,
+  removeProfileImage,
+  saveProfileImage,
+  storeProfileImageValue,
+} from "./profileImages";
 import "./App.css";
 import "./MenuPolish.css";
 
@@ -101,6 +122,9 @@ function trackedTrash(): string[] {
     return [];
   }
 }
+
+/** Estágio de lançamento definido para a distribuição atual (não derivar da versão). */
+const RELEASE_STAGE = "BETA";
 
 function App() {
   const [language, setLanguage] = useState<Language>(readLanguage);
@@ -126,6 +150,8 @@ function App() {
   const [name, setName] = useState("");
   const [target, setTarget] = useState<Profile | null>(null);
   const [applying, setApplying] = useState<Profile | null>(null);
+  const [applyPreview, setApplyPreview] = useState<ApplyPreview | null>(null);
+  const applyEpoch = useRef(0);
   const [importPreview, setImportPreview] = useState<PknPreview | null>(null);
   const [importName, setImportName] = useState("");
   const [codeImport, setCodeImport] = useState(false);
@@ -170,10 +196,13 @@ function App() {
     }
   }
   const [shareTarget, setShareTarget] = useState<Profile | null>(null);
+  const [copyingOffline, setCopyingOffline] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [generatedCode, setGeneratedCode] = useState("");
   const [copiedCode, setCopiedCode] = useState(false);
   const [copyingCode, setCopyingCode] = useState(false);
+  // Consulta local do escopo de compartilhamento não é necessária na
+  // apresentação atual; a geração só acontece por ação explícita.
   function openShare(p: Profile) {
     setGeneratedCode("");
     setCopiedCode(false);
@@ -183,6 +212,20 @@ function App() {
     setShareTarget(null);
     setGeneratedCode("");
     setCopiedCode(false);
+  }
+  // Alternativa local: PKN1 completo copiado sem rede (A11).
+  async function copyOfflineCode(p: Profile) {
+    if (copyingOffline || sharing || busy) return;
+    setCopyingOffline(true);
+    try {
+      const payload = await invoke<string>("share_payload", { id: p.id });
+      await writeClipboard(payload);
+      toast.success(t("Código offline copiado"));
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setCopyingOffline(false);
+    }
   }
   async function copyGeneratedCode() {
     if (!generatedCode || copyingCode) return;
@@ -198,7 +241,6 @@ function App() {
     }
   }
   const [exportTarget, setExportTarget] = useState<Profile | null>(null);
-  const [exportAuthor, setExportAuthor] = useState("");
   const [exportDescription, setExportDescription] = useState("");
   async function chooseImport() {
     if (lock.current) return;
@@ -246,7 +288,6 @@ function App() {
     if (ok) setImportPreview(null);
   }
   function showExport(p: Profile) {
-    setExportAuthor(p.author ?? "");
     setExportDescription(p.description ?? "");
     setExportTarget(p);
   }
@@ -278,7 +319,7 @@ function App() {
       const done = await invoke<boolean>("export_pkn", {
         id: exportTarget.id,
         avatar: avatars[exportTarget.id] ?? null,
-        author: exportAuthor.trim() || null,
+        author: null,
         description: exportDescription.trim() || null,
       });
       if (done) {
@@ -313,6 +354,9 @@ function App() {
     if (page === "settings") return;
     if (page !== "trash" || trashFrom !== "settings") setSettingsFrom(page);
     setPage("settings");
+  }
+  function openStore() {
+    setPage("store");
   }
   const updateDesktop = useCallback(
     async (key: string, value: boolean | number | string) => {
@@ -394,6 +438,13 @@ function App() {
       .then(setAppVersion)
       .catch(() => setAppVersion(""));
   }
+  async function openGithub() {
+    try {
+      await invoke("open_github");
+    } catch (err) {
+      toast.error(errorText(err));
+    }
+  }
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("az");
   const [theme, setTheme] = useState(() => readPreference(localStorage, "theme") || "dark");
@@ -412,7 +463,7 @@ function App() {
       return [];
     }
   });
-  const [matches, setMatches] = useState<string[]>([]);
+  const [matches, setMatches] = useState<Record<string, ProfileMatch>>({});
   const [avatars, setAvatars] = useState<Record<string, string>>({});
   const avatarInput = useRef<HTMLInputElement>(null);
   const avatarTarget = useRef<string | null>(null);
@@ -438,6 +489,7 @@ function App() {
     if (!file || !id || !previousProfiles.current.some((p) => p.id === id)) return;
     try {
       const value = await saveProfileImage(id, file);
+      if (!value) return; // A6: quota cheia — aviso já exibido, sem exceção.
       if (!previousProfiles.current.some((p) => p.id === id)) {
         removeProfileImage(id);
         return;
@@ -480,11 +532,21 @@ function App() {
       });
     }
   }
+  // A12/A14: manter o último estado conhecido em blur/visibility/erro transitório;
+  // apenas perfis removidos da lista perdem o indicador.
   useEffect(() => {
-    if (busy || initializing || page !== "profiles") {
-      setMatches([]);
-      return;
-    }
+    if (initializing) return;
+    setMatches((old) => {
+      const ids = new Set(profiles.map((p) => p.id));
+      let changed = false;
+      const next: Record<string, ProfileMatch> = {};
+      for (const [id, m] of Object.entries(old)) {
+        if (ids.has(id)) next[id] = m;
+        else changed = true;
+      }
+      return changed ? next : old;
+    });
+    if (busy || page !== "profiles") return;
     let disposed = false;
     let checking = false;
     async function check() {
@@ -499,34 +561,31 @@ function App() {
       checking = true;
       const seq = ++checkSequence.current;
       try {
-        const result = await invoke<string[]>("matching_profiles");
-        if (!disposed && seq === checkSequence.current && document.hasFocus() && !lock.current)
-          setMatches(result);
+        const result = await invoke<ProfileMatch[]>("matching_profiles");
+        if (!disposed && seq === checkSequence.current)
+          setMatches((old) => {
+            const next = { ...old };
+            for (const m of result) next[m.id] = m;
+            return next;
+          });
       } catch {
-        if (!disposed && seq === checkSequence.current) setMatches([]);
+        // Erro transitório não apaga o indicador (A14).
       } finally {
         checking = false;
       }
     }
-    function invalidate() {
-      ++checkSequence.current;
-      setMatches([]);
-    }
     function visibility() {
       if (document.visibilityState === "visible") void check();
-      else invalidate();
     }
     window.addEventListener("focus", check);
-    window.addEventListener("blur", invalidate);
     document.addEventListener("visibilitychange", visibility);
     const timer = setInterval(check, 60000);
     void check();
     return () => {
       disposed = true;
-      invalidate();
+      ++checkSequence.current;
       clearInterval(timer);
       window.removeEventListener("focus", check);
-      window.removeEventListener("blur", invalidate);
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [busy, initializing, page, profiles]);
@@ -604,6 +663,146 @@ function App() {
       console.warn("Trash refresh", e);
     }
   }, []);
+  // N01/N02 — recuperação assistida de aplicação interrompida.
+  const [recovery, setRecovery] = useState<RecoveryStatus | null>(null);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryAction, setRecoveryAction] = useState<RecoveryAction | null>(null);
+  const [recoveryHelp, setRecoveryHelp] = useState(false);
+  const [recoveryRetry, setRecoveryRetry] = useState(false);
+  const [quarantineConfirm, setQuarantineConfirm] = useState(false);
+  const [keepConfirm, setKeepConfirm] = useState(false);
+  const recoveryLock = useRef(false);
+  const checkRecovery = useCallback(async () => {
+    try {
+      const status = await invoke<RecoveryStatus>("apply_recovery_status");
+      setRecovery(status.state === "none" ? null : status);
+    } catch (err) {
+      // Comando ainda indisponível ou falha transitória: não bloquear o app.
+      console.warn("apply_recovery_status", err);
+    }
+  }, []);
+  async function resolveRecovery(action: RecoveryAction) {
+    if (recoveryLock.current) return;
+    recoveryLock.current = true;
+    setRecoveryBusy(true);
+    setRecoveryAction(action);
+    try {
+      const status = await invoke<RecoveryStatus>("resolve_apply_recovery", { action });
+      setQuarantineConfirm(false);
+      setKeepConfirm(false);
+      if (status.state === "none") {
+        setRecovery(null);
+        setRecoveryHelp(false);
+        toast.success(t("Recuperação concluída"));
+        await refresh().catch(() => {});
+      } else {
+        setRecovery(status);
+      }
+    } catch (err) {
+      toast.error(errorText(err), { duration: 6500 });
+      setKeepConfirm(false);
+      try {
+        // Recalcula o que ainda é possível para indicar a etapa bloqueada.
+        const status = await invoke<RecoveryStatus>("retry_apply_recovery");
+        setRecovery(status.state === "none" ? null : status);
+      } catch {
+        // Mantém o estado atual; o journal e os dados permanecem intactos.
+      }
+    } finally {
+      recoveryLock.current = false;
+      setRecoveryBusy(false);
+      setRecoveryAction(null);
+    }
+  }
+  async function retryRecovery() {
+    if (recoveryLock.current) return;
+    recoveryLock.current = true;
+    setRecoveryRetry(true);
+    try {
+      const status = await invoke<RecoveryStatus>("retry_apply_recovery");
+      if (status.state === "none") {
+        setRecovery(null);
+        setRecoveryHelp(false);
+        toast.success(t("Recuperação concluída"));
+        await refresh().catch(() => {});
+      } else {
+        setRecovery(status);
+      }
+    } catch (err) {
+      toast.error(errorText(err), { duration: 6500 });
+    } finally {
+      recoveryLock.current = false;
+      setRecoveryRetry(false);
+    }
+  }
+  function closeRecovery() {
+    if (recoveryBusy || recoveryRetry) return;
+    setRecovery(null);
+    setRecoveryHelp(false);
+    setKeepConfirm(false);
+  }
+  function recoveryBlockedText(code: string | null | undefined): string {
+    switch (code) {
+      case "game_open":
+        return t("Ainda não foi possível: o VALORANT está aberto.");
+      case "riot_unavailable":
+        return t("Ainda não foi possível: não foi possível conectar ao Riot Client.");
+      case "account_mismatch":
+        return t("Ainda não foi possível: a conta Riot mudou depois da interrupção.");
+      case "cloud_unavailable":
+        return t("Ainda não foi possível verificar as configurações na nuvem.");
+      case "state_unverifiable":
+        return t("Ainda não foi possível: as configurações do jogo mudaram depois da interrupção.");
+      case "cloud_mismatch":
+        return t("Ainda não foi possível: a nuvem está em um estado diferente do esperado.");
+      default:
+        return t("Ainda não foi possível concluir a verificação. Tente novamente.");
+    }
+  }
+  async function copyRecoveryInfo() {
+    if (!recovery || recovery.state === "none") return;
+    let version = appVersion;
+    if (!version) {
+      try {
+        version = await getVersion();
+        setAppVersion(version);
+      } catch {
+        version = "";
+      }
+    }
+    const lines = [
+      "pon//kan — diagnóstico de recuperação",
+      `versão: ${version || "desconhecida"}`,
+      `idioma: ${language}`,
+    ];
+    if (recovery.state === "pending") {
+      lines.push(
+        "estado: pending",
+        `classificação: ${recovery.classification}`,
+        `backup: ${recovery.backup_available ? "ok" : "indisponível"}`,
+        `configurações locais: ${recovery.config_present ? "presentes" : "ausentes"}`,
+        `restaurar anteriores: ${recovery.can_restore_before ? "sim" : "não"}`,
+        `manter atuais: ${recovery.can_keep_current ? "sim" : "não"}`,
+        `concluir aplicação: ${recovery.can_complete_after ? "sim" : "não"}`,
+        `quarentena: ${recovery.can_quarantine ? "sim" : "não"}`,
+        `bloqueio: ${recovery.blocked ?? "nenhum"}`,
+        `detalhe: ${recovery.detail}`,
+      );
+    } else {
+      lines.push(
+        "estado: invalid",
+        `quarentena: ${recovery.can_quarantine ? "sim" : "não"}`,
+        `detalhe: ${recovery.detail}`,
+      );
+    }
+    try {
+      // Apenas estado/versão/idioma; nunca conta, identificadores ou configurações.
+      await writeClipboard(lines.join("\n"));
+      toast.success(t("Informações copiadas"));
+    } catch (err) {
+      toast.error(errorText(err));
+    }
+  }
   useEffect(() => {
     let disposed = false;
     let stop: (() => void) | undefined;
@@ -642,7 +841,7 @@ function App() {
           const e = await invoke<TrashEntry>("restore_trash", { id });
           if (e.avatar) {
             try {
-              localStorage.setItem("ponkan-avatar:" + id, e.avatar);
+              storeProfileImageValue(id, e.avatar);
             } catch {
               toast.warning(t("Perfil restaurado, mas não foi possível salvar a imagem."));
             }
@@ -661,11 +860,7 @@ function App() {
     const ok = await task(async () => {
       for (const id of ids) {
         await invoke("purge_trash", { id });
-        try {
-          removeProfileImage(id);
-        } catch (error) {
-          console.warn("Could not remove cached profile image", error);
-        }
+        // A imagem em cache é removida pelo cleanup de órfãos do refresh().
         setFavorites((old) => old.filter((x) => x !== id));
       }
     }, t("Perfis excluídos permanentemente"));
@@ -676,8 +871,11 @@ function App() {
   useEffect(() => {
     refresh()
       .catch((err) => toast.error(errorText(err)))
-      .finally(() => setInitializing(false));
-  }, [refresh, errorText]);
+      .finally(() => {
+        setInitializing(false);
+        void checkRecovery();
+      });
+  }, [refresh, errorText, checkRecovery]);
 
   useEffect(() => {
     if (initializing) return;
@@ -735,7 +933,6 @@ function App() {
     if (lock.current) return false;
     lock.current = true;
     ++checkSequence.current;
-    setMatches([]);
     setLoaded(null);
     if (loadTimer.current) clearTimeout(loadTimer.current);
     setOperation(feedback ?? null);
@@ -751,12 +948,51 @@ function App() {
       return true;
     } catch (err) {
       toast.error(errorText(err), { duration: 6500 });
+      const raw = err instanceof Error ? err.message : String(err);
+      if (raw.includes("aplicação interrompida")) void checkRecovery();
       return false;
     } finally {
       lock.current = false;
       setOperation(null);
       setBusy(false);
     }
+  }
+
+  // Aplicação confirmada com texto curto; avisos reais de limitação vêm do backend.
+  async function requestApply(p: Profile) {
+    if (busy || lock.current) return;
+    const epoch = ++applyEpoch.current;
+    let preview: ApplyPreview | null = null;
+    try {
+      preview = await invoke<ApplyPreview>("apply_preview", { id: p.id });
+    } catch (err) {
+      console.warn("apply_preview", err);
+    }
+    if (epoch !== applyEpoch.current) return;
+    // Sem confirmação configurada: aplicar direto apenas na restauração integral
+    // da mesma conta, sem avisos; demais origens sempre mostram o escopo.
+    if (
+      !confirmLoad &&
+      !p.portable &&
+      preview &&
+      preview.full_restore &&
+      !preview.cross_account &&
+      preview.warnings.length === 0
+    ) {
+      void task(
+        () => invoke("apply_profile", { id: p.id, autoBackup }),
+        t("Perfil carregado"),
+        { id: p.id, kind: "load" },
+      );
+      return;
+    }
+    setApplyPreview(preview);
+    setApplying(p);
+  }
+  function closeApply() {
+    ++applyEpoch.current;
+    setApplying(null);
+    setApplyPreview(null);
   }
 
   async function submitModal(event: FormEvent) {
@@ -829,6 +1065,23 @@ function App() {
         break;
     }
   }
+  const recoveryPending = recovery?.state === "pending" ? recovery : null;
+  const recoveryHasActions =
+    !!recoveryPending &&
+    (recoveryPending.can_restore_before ||
+      recoveryPending.can_keep_current ||
+      recoveryPending.can_complete_after);
+  const recoveryFirstAction = recoveryPending?.can_restore_before
+    ? "restore_before"
+    : recoveryPending?.can_keep_current
+      ? "keep_current"
+      : "complete_after";
+  const recoveryCanQuarantine =
+    recovery?.state === "pending"
+      ? recovery.can_quarantine
+      : recovery?.state === "invalid"
+        ? recovery.can_quarantine
+        : false;
   return (
     <AppContextMenu
       page={page}
@@ -893,7 +1146,7 @@ function App() {
               className={`linear-main ponkan-page${page === "home" ? " ponkan-home-page" : ""}${page === "profiles" && emptyProfiles ? " ponkan-empty-page" : ""}${page === "trash" && trashLoaded && trashEntries.length === 0 ? " ponkan-empty-page ponkan-trash-empty-page" : ""}`}
               key={page}
             >
-              {page !== "home" && (
+              {page !== "home" && page !== "store" && (
                 <header className="linear-header profiles-heading">
                   <h1>
                     {page === "profiles"
@@ -945,6 +1198,7 @@ function App() {
                   language={language}
                   setLanguage={setLanguage}
                   openProfiles={openProfiles}
+                  openStore={openStore}
                   openAbout={openAbout}
                   openSettings={openSettings}
                   listReady={listReady}
@@ -1054,44 +1308,50 @@ function App() {
                       {!initializing && profiles.length > 0 && visible.length === 0 && (
                         <div className="linear-empty">{t("Nenhum perfil encontrado.")}</div>
                       )}
-                      {visible.map((profile) => (
-                        <ProfileRow
-                          key={profile.id}
-                          profile={profile}
-                          t={t}
-                          favorite={favorites.includes(profile.id)}
-                          matching={matches.includes(profile.id)}
-                          avatar={avatars[profile.id]}
-                          busy={busy}
-                          operationKind={operation?.id === profile.id ? operation.kind : null}
-                          loaded={loaded === profile.id}
-                          onFavorite={() => toggleFavorite(profile.id)}
-                          onApply={() =>
-                            confirmLoad || profile.portable
-                              ? setApplying(profile)
-                              : void task(
-                                  () => invoke("apply_profile", { id: profile.id, autoBackup }),
-                                  t("Perfil carregado"),
-                                  { id: profile.id, kind: "load" },
-                                )
-                          }
-                          onSave={() =>
-                            confirmSave
-                              ? setSaving(profile)
-                              : void task(
-                                  () =>
-                                    invoke("save_profile", { id: profile.id, name: profile.name }),
-                                  t("Perfil atualizado"),
-                                  { id: profile.id, kind: "save" },
-                                )
-                          }
-                          onRename={() => showModal("rename", profile)}
-                          onAvatarChange={() => chooseAvatar(profile.id)}
-                          onAvatarClear={() => clearAvatar(profile.id)}
-                          onShare={() => openShare(profile)}
-                          onDelete={() => setDeleting(profile)}
-                        />
-                      ))}
+                      {visible.map((profile) => {
+                        const m = matches[profile.id];
+                        // Importados/compartilhados não mostram indicador; durante operações, 'busy'.
+                        const matchState: MatchState | null = profile.portable
+                          ? null
+                          : busy
+                            ? "busy"
+                            : (m?.state ?? null);
+                        const matchReason =
+                          !profile.portable && !busy && m?.reason
+                            ? translateError(language, m.reason)
+                            : null;
+                        return (
+                          <ProfileRow
+                            key={profile.id}
+                            profile={profile}
+                            t={t}
+                            favorite={favorites.includes(profile.id)}
+                            matchState={matchState}
+                            matchReason={matchReason}
+                            avatar={avatars[profile.id]}
+                            busy={busy}
+                            operationKind={operation?.id === profile.id ? operation.kind : null}
+                            loaded={loaded === profile.id}
+                            onFavorite={() => toggleFavorite(profile.id)}
+                            onApply={() => void requestApply(profile)}
+                            onSave={() =>
+                              confirmSave
+                                ? setSaving(profile)
+                                : void task(
+                                    () =>
+                                      invoke("save_profile", { id: profile.id, name: profile.name }),
+                                    t("Perfil atualizado"),
+                                    { id: profile.id, kind: "save" },
+                                  )
+                            }
+                            onRename={() => showModal("rename", profile)}
+                            onAvatarChange={() => chooseAvatar(profile.id)}
+                            onAvatarClear={() => clearAvatar(profile.id)}
+                            onShare={() => openShare(profile)}
+                            onDelete={() => setDeleting(profile)}
+                          />
+                        );
+                      })}
                       {leaving.map((p) => (
                         <Item
                           variant="outline"
@@ -1128,6 +1388,8 @@ function App() {
                   confirmation={trashConfirmation}
                   setConfirmation={setTrashConfirmation}
                 />
+              ) : page === "store" ? (
+                <StorePage t={t} language={language} />
               ) : (
                 <SettingsPage
                   t={t}
@@ -1228,27 +1490,26 @@ function App() {
           <AlertDialog
             open={!!applying}
             onOpenChange={(open) => {
-              if (!open && !busy) setApplying(null);
+              if (!open && !busy) closeApply();
             }}
           >
-            <AlertDialogContent>
+            <AlertDialogContent className="ponkan-profile-modal sm:max-w-[420px]">
               <AlertDialogHeader>
                 <AlertDialogTitle className="ponkan-dialog-title">
                   <Play size={19} /> {t("Aplicar")} {applying?.name}?
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  {applying?.portable
-                    ? t(
-                        "O perfil importado aplicará as configurações locais e os campos de nuvem compatíveis. Dados específicos da conta e do computador serão protegidos.",
-                      )
-                    : t(
-                        autoBackup
-                          ? "As configurações atuais serão substituídas. Um backup será criado automaticamente."
-                          : "As configurações atuais serão substituídas sem criar um backup permanente.",
-                      )}
+                  {t("Suas configurações serão atualizadas com as deste perfil.")}
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              <AlertDialogFooter>
+              {applyPreview && applyPreview.warnings.length > 0 && (
+                <ul className="ponkan-apply-warnings">
+                  {applyPreview.warnings.map((warning) => (
+                    <li key={warning}>{translateError(language, warning)}</li>
+                  ))}
+                </ul>
+              )}
+              <AlertDialogFooter className="ponkan-modal-footer">
                 <AlertDialogCancel disabled={busy}>{t("Cancelar")}</AlertDialogCancel>
                 <AlertDialogAction
                   disabled={busy}
@@ -1261,7 +1522,7 @@ function App() {
                         t("Perfil carregado"),
                         { id: p.id, kind: "load" },
                       ).then((ok) => {
-                        if (ok) setApplying(null);
+                        if (ok) closeApply();
                       });
                   }}
                 >
@@ -1359,15 +1620,18 @@ function App() {
               if (!open) closeImport();
             }}
           >
-            <DialogContent closeLabel={t("Fechar")} className="sm:max-w-[420px]">
+            <DialogContent
+              closeLabel={t("Fechar")}
+              className="ponkan-profile-modal sm:max-w-[420px]"
+            >
               <DialogHeader>
                 <DialogTitle className="ponkan-dialog-title">
                   <FileUp size={19} /> {t("Importar perfil")}
                 </DialogTitle>
               </DialogHeader>
               {importPreview && (
-                <form onSubmit={finishImport} className="space-y-4">
-                  <div className="flex items-center gap-3">
+                <form onSubmit={finishImport} className="ponkan-modal-form">
+                  <div className="ponkan-import-head">
                     <Avatar size="lg">
                       {importPreview.avatar && <AvatarImage src={importPreview.avatar} alt="" />}
                       <AvatarFallback>
@@ -1375,47 +1639,42 @@ function App() {
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <strong>{importPreview.manifest.name}</strong>
-                      {importPreview.manifest.author && (
-                        <p className="text-sm text-muted-foreground">
-                          {importPreview.manifest.author}
-                        </p>
-                      )}
+                      <div className="ponkan-import-title">{importPreview.manifest.name}</div>
+                      <div className="ponkan-import-format">
+                        {importPreview.origin === "shared"
+                          ? t("Código compartilhado")
+                          : t("Arquivo .pkn")}
+                      </div>
                     </div>
                   </div>
                   {importPreview.manifest.description && (
-                    <p className="text-sm break-words max-h-20 overflow-auto">
-                      {importPreview.manifest.description}
-                    </p>
+                    <div className="ponkan-modal-field">
+                      <span className="ponkan-modal-label">{t("Descrição")}</span>
+                      <p className="ponkan-import-description">
+                        {importPreview.manifest.description}
+                      </p>
+                    </div>
                   )}
-                  <label className="grid gap-1.5 text-sm">
-                    {t("Nome do perfil")}
+                  <label className="ponkan-modal-field">
+                    <span className="ponkan-modal-label">{t("Nome do perfil")}</span>
                     <Input
+                      className="ponkan-modal-input"
                       value={importName}
                       maxLength={48}
                       onChange={(e) => setImportName(e.target.value)}
                     />
                   </label>
                   {importPreview.duplicate && (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="ponkan-modal-note">
                       {t("Já existe um perfil semelhante. Será criada uma cópia independente.")}
                     </p>
                   )}
-                  {importPreview.edited && (
-                    <p className="text-sm text-muted-foreground">
-                      {t("Edições manuais detectadas e validadas.")}
-                    </p>
-                  )}
-                  <p className="text-sm text-muted-foreground">
-                    {t(
-                      "Importar não altera o jogo. O carregamento exige que a conta de destino tenha configurações locais identificáveis.",
-                    )}
-                  </p>
-                  <DialogFooter>
+                  <DialogFooter className="ponkan-modal-footer">
                     <Button variant="outline" type="button" disabled={busy} onClick={closeImport}>
                       {t("Cancelar")}
                     </Button>
                     <Button type="submit" disabled={busy || !importName.trim()}>
+                      {busy && <LoaderCircle size={16} className="ponkan-spin" />}
                       {t("Importar perfil")}
                     </Button>
                   </DialogFooter>
@@ -1426,74 +1685,120 @@ function App() {
           <Dialog
             open={!!shareTarget}
             onOpenChange={(open) => {
-              if (!open && !sharing && !copyingCode) closeShare();
+              if (!open && !sharing && !copyingCode && !copyingOffline) closeShare();
             }}
           >
             <DialogContent
               closeLabel={t("Fechar")}
-              showCloseButton={!sharing}
-              className="sm:max-w-[390px]"
+              showCloseButton={!sharing && !copyingOffline}
+              className="ponkan-profile-modal sm:max-w-[420px]"
             >
               <DialogHeader>
                 <DialogTitle className="ponkan-dialog-title">
                   {generatedCode ? <Link2 size={19} /> : <Share2 size={19} />}{" "}
-                  {t(generatedCode ? "Código de compartilhamento" : "Compartilhar perfil")}
+                  {t(generatedCode ? "Compartilhe seu perfil" : "Compartilhar perfil")}
                 </DialogTitle>
-                {!generatedCode && (
-                  <DialogDescription>{t("Como deseja compartilhar o perfil?")}</DialogDescription>
-                )}
               </DialogHeader>
               {generatedCode ? (
-                <div className="ponkan-code-input">
-                  <Input
-                    aria-label={t("Código de compartilhamento")}
-                    value={generatedCode}
-                    readOnly
-                    onFocus={(e) => e.currentTarget.select()}
-                    spellCheck={false}
-                  />
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    aria-label={t("Copiar código")}
-                    title={t("Copiar código")}
-                    disabled={copyingCode}
-                    onClick={() => void copyGeneratedCode()}
-                  >
-                    {copiedCode ? <Check size={17} /> : <Copy size={17} />}
-                  </Button>
+                <div className="ponkan-modal-form">
+                  <div className="ponkan-code-row">
+                    <Input
+                      aria-label={t("Código de compartilhamento")}
+                      value={generatedCode}
+                      readOnly
+                      onFocus={(e) => e.currentTarget.select()}
+                      spellCheck={false}
+                    />
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      aria-label={t("Copiar código")}
+                      title={t("Copiar código")}
+                      disabled={copyingCode}
+                      onClick={() => void copyGeneratedCode()}
+                    >
+                      {copiedCode ? <Check size={17} /> : <Copy size={17} />}
+                    </Button>
+                  </div>
+                  <p className="ponkan-code-notice">
+                    <strong>{t("Não inclui:")}</strong>{" "}
+                    {t(
+                      "resolução, modo de exibição, monitor, taxa de atualização e atalhos personalizados.",
+                    )}
+                  </p>
                 </div>
               ) : (
-                <div className="grid gap-2">
-                  <Button
-                    className="h-11 justify-start gap-3"
-                    disabled={sharing || busy || !shareTarget}
-                    onClick={() => {
-                      if (shareTarget) void generateShareCode(shareTarget);
-                    }}
-                  >
-                    {sharing ? (
-                      <LoaderCircle size={17} className="ponkan-spin" />
-                    ) : (
-                      <Link2 size={17} />
-                    )}{" "}
-                    {t("Gerar código de compartilhamento")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="h-11 justify-start gap-3"
-                    disabled={sharing || busy || !shareTarget}
-                    onClick={() => {
-                      if (shareTarget) {
-                        const profile = shareTarget;
-                        closeShare();
-                        showExport(profile);
-                      }
-                    }}
-                  >
-                    <FileDown size={17} /> {t("Exportar arquivo (.pkn)")}
-                  </Button>
+                <div className="ponkan-modal-form">
+                  <div className="ponkan-share-options">
+                    <button
+                      type="button"
+                      className="ponkan-action-option primary"
+                      disabled={sharing || copyingOffline || busy || !shareTarget}
+                      onClick={() => {
+                        if (shareTarget) void generateShareCode(shareTarget);
+                      }}
+                    >
+                      {sharing ? (
+                        <LoaderCircle size={18} className="ponkan-action-icon ponkan-spin" />
+                      ) : (
+                        <Link2 size={18} className="ponkan-action-icon" />
+                      )}
+                      <span className="ponkan-action-text">
+                        <span className="ponkan-action-title">{t("Gerar link")}</span>
+                        <span className="ponkan-action-sub">{t("Público · Não expira")}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="ponkan-action-option"
+                      disabled={sharing || copyingOffline || busy || !shareTarget}
+                      onClick={() => {
+                        if (shareTarget) {
+                          const profile = shareTarget;
+                          closeShare();
+                          showExport(profile);
+                        }
+                      }}
+                    >
+                      <FileDown size={18} className="ponkan-action-icon" />
+                      <span className="ponkan-action-text">
+                        <span className="ponkan-action-title">
+                          {t("Exportar arquivo (.pkn)")}
+                        </span>
+                        <span className="ponkan-action-sub">
+                          {t("Mais completo, salvo no computador")}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="ponkan-action-option"
+                      disabled={sharing || copyingOffline || busy || !shareTarget}
+                      onClick={() => {
+                        if (shareTarget) void copyOfflineCode(shareTarget);
+                      }}
+                    >
+                      {copyingOffline ? (
+                        <LoaderCircle size={18} className="ponkan-action-icon ponkan-spin" />
+                      ) : (
+                        <Clipboard size={18} className="ponkan-action-icon" />
+                      )}
+                      <span className="ponkan-action-text">
+                        <span className="ponkan-action-title">
+                          {t("Copiar código offline")}
+                        </span>
+                        <span className="ponkan-action-sub">
+                          {t("Sem publicar na internet")}
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                  <p className="ponkan-privacy-note">
+                    {t(
+                      "O link gerado é público e não expira. Compartilhe apenas com pessoas de confiança.",
+                    )}
+                  </p>
                 </div>
               )}
             </DialogContent>
@@ -1504,39 +1809,34 @@ function App() {
               if (!open && !busy) setExportTarget(null);
             }}
           >
-            <DialogContent closeLabel={t("Fechar")} className="sm:max-w-[420px]">
+            <DialogContent
+              closeLabel={t("Fechar")}
+              className="ponkan-profile-modal sm:max-w-[420px]"
+            >
               <DialogHeader>
                 <DialogTitle className="ponkan-dialog-title">
                   <FileDown size={19} /> {t("Exportar perfil")}
                 </DialogTitle>
               </DialogHeader>
-              <form onSubmit={finishExport} className="space-y-4">
-                <strong className="block truncate">{exportTarget?.name}</strong>
-                <label className="grid gap-1.5 text-sm">
-                  {t("Autor (opcional)")}
-                  <Input
-                    value={exportAuthor}
-                    maxLength={80}
-                    onChange={(e) => setExportAuthor(e.target.value)}
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm">
-                  {t("Descrição (opcional)")}
+              <form onSubmit={finishExport} className="ponkan-modal-form">
+                <div className="ponkan-import-title truncate">{exportTarget?.name}</div>
+                <label className="ponkan-modal-field">
+                  <span className="ponkan-modal-label">{t("Descrição (opcional)")}</span>
                   <textarea
-                    className="min-h-20 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm"
+                    className="ponkan-modal-textarea"
                     maxLength={512}
                     value={exportDescription}
                     onChange={(e) => setExportDescription(e.target.value)}
                   />
                 </label>
                 {!exportTarget?.shared && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="ponkan-modal-note">
                     {t(
                       "O arquivo inclui dados originais de configuração e pode conter identificadores da conta e do computador. Compartilhe somente com pessoas de confiança.",
                     )}
                   </p>
                 )}
-                <DialogFooter>
+                <DialogFooter className="ponkan-modal-footer">
                   <Button
                     variant="outline"
                     type="button"
@@ -1546,35 +1846,365 @@ function App() {
                     {t("Cancelar")}
                   </Button>
                   <Button type="submit" disabled={busy}>
+                    {busy && <LoaderCircle size={16} className="ponkan-spin" />}
                     {t("Exportar (.pkn)")}
                   </Button>
                 </DialogFooter>
               </form>
             </DialogContent>
           </Dialog>
+          <Dialog
+            open={!!recovery}
+            onOpenChange={(open) => {
+              if (!open) closeRecovery();
+            }}
+          >
+            <DialogContent
+              closeLabel={t("Fechar")}
+              showCloseButton={!recoveryBusy && !recoveryRetry}
+              className="ponkan-profile-modal ponkan-recovery-dialog sm:max-w-[460px]"
+            >
+              {recoveryPending && recoveryHasActions ? (
+                <>
+                  <DialogHeader>
+                    <DialogTitle className="ponkan-dialog-title">
+                      <ShieldAlert size={19} /> {t("Recuperar configurações")}
+                    </DialogTitle>
+                    <DialogDescription className="ponkan-recovery-description">
+                      <span>{t("A aplicação do perfil foi interrompida.")}</span>
+                      <span>{t("Escolha quais configurações deseja manter.")}</span>
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="ponkan-recovery-actions">
+                    {recoveryPending.can_restore_before && (
+                      <button
+                        type="button"
+                        className={`ponkan-action-option${recoveryFirstAction === "restore_before" ? " primary" : ""}`}
+                        disabled={recoveryBusy}
+                        onClick={() => void resolveRecovery("restore_before")}
+                      >
+                        {recoveryBusy && recoveryAction === "restore_before" && (
+                          <LoaderCircle size={18} className="ponkan-action-icon ponkan-spin" />
+                        )}
+                        <span className="ponkan-action-text">
+                          <span className="ponkan-action-title">
+                            {t("Restaurar configurações anteriores")}
+                          </span>
+                          <span className="ponkan-action-sub">
+                            {t("Voltar às configurações de antes da aplicação.")}
+                          </span>
+                        </span>
+                      </button>
+                    )}
+                    {recoveryPending.can_keep_current && (
+                      <button
+                        type="button"
+                        className={`ponkan-action-option${recoveryFirstAction === "keep_current" ? " primary" : ""}`}
+                        disabled={recoveryBusy}
+                        onClick={() => setKeepConfirm(true)}
+                      >
+                        <span className="ponkan-action-text">
+                          <span className="ponkan-action-title">
+                            {t("Manter configurações atuais")}
+                          </span>
+                          <span className="ponkan-action-sub">
+                            {t("Continuar com as configurações que estão no jogo.")}
+                          </span>
+                        </span>
+                      </button>
+                    )}
+                    {!recoveryPending.can_keep_current && recoveryPending.can_complete_after && (
+                      <button
+                        type="button"
+                        className={`ponkan-action-option${recoveryFirstAction === "complete_after" ? " primary" : ""}`}
+                        disabled={recoveryBusy}
+                        onClick={() => void resolveRecovery("complete_after")}
+                      >
+                        {recoveryBusy && recoveryAction === "complete_after" && (
+                          <LoaderCircle size={18} className="ponkan-action-icon ponkan-spin" />
+                        )}
+                        <span className="ponkan-action-text">
+                          <span className="ponkan-action-title">{t("Concluir aplicação")}</span>
+                          <span className="ponkan-action-sub">
+                            {t("Finalizar a aplicação com as configurações já gravadas.")}
+                          </span>
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="ponkan-recovery-later">
+                    <Button variant="ghost" disabled={recoveryBusy} onClick={closeRecovery}>
+                      {t("Mais tarde")}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <DialogHeader>
+                    <DialogTitle className="ponkan-dialog-title">
+                      <ShieldAlert size={19} /> {t("Recuperação pendente")}
+                    </DialogTitle>
+                    <DialogDescription className="ponkan-recovery-description">
+                      <span>{t("Não foi possível recuperar suas configurações.")}</span>
+                      <span>{t("Tente novamente para voltar a usar seus perfis.")}</span>
+                    </DialogDescription>
+                  </DialogHeader>
+                  {recoveryPending?.blocked && (
+                    <p className="ponkan-recovery-blocked" role="status">
+                      {recoveryBlockedText(recoveryPending.blocked)}
+                    </p>
+                  )}
+                  <div className="ponkan-recovery-actions">
+                    <button
+                      type="button"
+                      className="ponkan-action-option primary"
+                      disabled={recoveryBusy || recoveryRetry}
+                      onClick={() => void retryRecovery()}
+                    >
+                      {recoveryRetry && (
+                        <LoaderCircle size={18} className="ponkan-action-icon ponkan-spin" />
+                      )}
+                      <span className="ponkan-action-text">
+                        <span className="ponkan-action-title">{t("Tentar novamente")}</span>
+                        <span className="ponkan-action-sub">
+                          {t("Verificar se a recuperação já pode ser concluída.")}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="ponkan-action-option"
+                      disabled={recoveryBusy || recoveryRetry}
+                      aria-expanded={recoveryHelp}
+                      aria-controls="ponkan-recovery-help"
+                      onClick={() => setRecoveryHelp((open) => !open)}
+                    >
+                      <span className="ponkan-action-text">
+                        <span className="ponkan-action-title">{t("Como resolver?")}</span>
+                        <span className="ponkan-action-sub">
+                          {t("Veja o que fazer se o problema continuar.")}
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                  {recoveryHelp && (
+                    <section id="ponkan-recovery-help" className="ponkan-recovery-help">
+                      <h3>{t("Como voltar a usar seus perfis")}</h3>
+                      <ol className="ponkan-recovery-steps">
+                        <li>
+                          <span className="ponkan-step-number">1</span>
+                          <div>
+                            <div className="ponkan-step-title">{t("Feche o VALORANT")}</div>
+                            <p className="ponkan-step-text">
+                              {t("Mantenha o Riot Client aberto e conectado.")}
+                            </p>
+                          </div>
+                        </li>
+                        <li>
+                          <span className="ponkan-step-number">2</span>
+                          <div>
+                            <div className="ponkan-step-title">
+                              {t("Clique em Tentar novamente")}
+                            </div>
+                            <p className="ponkan-step-text">
+                              {t("O app vai verificar suas configurações.")}
+                            </p>
+                          </div>
+                        </li>
+                        <li>
+                          <span className="ponkan-step-number">3</span>
+                          <div>
+                            <div className="ponkan-step-title">{t("Se ainda não funcionar")}</div>
+                            <p className="ponkan-step-text">
+                              {t("Copie as informações do erro para pedir ajuda.")}
+                            </p>
+                          </div>
+                        </li>
+                      </ol>
+                      <Button
+                        variant="outline"
+                        className="ponkan-help-copy"
+                        onClick={() => void copyRecoveryInfo()}
+                      >
+                        <Copy size={15} /> {t("Copiar informações do erro")}
+                      </Button>
+                    </section>
+                  )}
+                  {recoveryCanQuarantine && (
+                    <div className="ponkan-recovery-quarantine">
+                      <p>
+                        {t(
+                          "Se nada funcionar, guarde os dados da recuperação em quarentena. As configurações atuais do jogo não são alteradas.",
+                        )}
+                      </p>
+                      <Button
+                        variant="outline"
+                        className="ponkan-quarantine-button"
+                        disabled={recoveryBusy || recoveryRetry}
+                        onClick={() => setQuarantineConfirm(true)}
+                      >
+                        <Archive size={15} /> {t("Guardar dados em quarentena")}
+                      </Button>
+                    </div>
+                  )}
+                  <div className="ponkan-recovery-later">
+                    <Button
+                      variant="ghost"
+                      disabled={recoveryBusy || recoveryRetry}
+                      onClick={closeRecovery}
+                    >
+                      {t("Mais tarde")}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </DialogContent>
+          </Dialog>
+          <AlertDialog
+            open={keepConfirm}
+            onOpenChange={(open) => {
+              if (!recoveryBusy) setKeepConfirm(open);
+            }}
+          >
+            <AlertDialogContent className="ponkan-profile-modal sm:max-w-[420px]">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="ponkan-dialog-title">
+                  <ShieldAlert size={19} /> {t("Manter configurações atuais?")}
+                </AlertDialogTitle>
+                <AlertDialogDescription className="ponkan-keep-description">
+                  {t("Suas")} <strong>{t("configurações atuais")}</strong>{" "}
+                  {t("serão mantidas. Os")} <strong>{t("dados da recuperação")}</strong>{" "}
+                  {t("ficarão guardados.")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter className="ponkan-modal-footer">
+                <AlertDialogCancel disabled={recoveryBusy}>{t("Cancelar")}</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={recoveryBusy}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void resolveRecovery("keep_current");
+                  }}
+                >
+                  {recoveryBusy && recoveryAction === "keep_current" && (
+                    <LoaderCircle size={16} className="ponkan-spin" />
+                  )}
+                  {t("Manter")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <AlertDialog
+            open={quarantineConfirm}
+            onOpenChange={(open) => {
+              if (!recoveryBusy) setQuarantineConfirm(open);
+            }}
+          >
+            <AlertDialogContent className="ponkan-profile-modal sm:max-w-[420px]">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="ponkan-dialog-title">
+                  <Archive size={19} /> {t("Guardar dados em quarentena?")}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t(
+                    "Os dados da recuperação serão movidos para uma pasta separada e mantidos. As configurações atuais do jogo não serão alteradas.",
+                  )}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter className="ponkan-modal-footer">
+                <AlertDialogCancel disabled={recoveryBusy}>{t("Cancelar")}</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={recoveryBusy}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void resolveRecovery("quarantine");
+                  }}
+                >
+                  {recoveryBusy && recoveryAction === "quarantine" && (
+                    <LoaderCircle size={16} className="ponkan-spin" />
+                  )}
+                  {t("Guardar em quarentena")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
-            <DialogContent closeLabel={t("Fechar")} className="sm:max-w-[360px]">
-              <DialogHeader>
-                <DialogTitle className="ponkan-dialog-title">
-                  <Info size={19} /> {t("Sobre")}
+            <DialogContent
+              closeLabel={t("Fechar")}
+              showCloseButton={false}
+              className="ponkan-about-dialog"
+            >
+              <DialogHeader className="ponkan-about-header">
+                <DialogTitle className="ponkan-dialog-title ponkan-about-title">
+                  <span className="ponkan-about-info" aria-hidden="true">
+                    i
+                  </span>{" "}
+                  {t("Sobre")}
                 </DialogTitle>
+                <DialogClose asChild>
+                  <button
+                    type="button"
+                    className="ponkan-about-close"
+                    aria-label={t("Fechar")}
+                    title={t("Fechar")}
+                  >
+                    <X size={16} strokeWidth={1.7} />
+                  </button>
+                </DialogClose>
               </DialogHeader>
-              <div className="ponkan-about">
-                <img src={ponkanLogo} alt="pon//kan." draggable={false} />
-                {appVersion && (
-                  <span>
-                    {t("Versão")} {appVersion}
-                  </span>
-                )}
+              <div className="ponkan-about-brand">
+                <img src={ponkanLogoLight} alt="pon//kan." draggable={false} />
+                <div className="ponkan-about-version">
+                  <span className="ponkan-about-stage">{RELEASE_STAGE}</span>
+                  {appVersion && <span className="ponkan-about-number">v{appVersion}</span>}
+                </div>
               </div>
-              <p className="text-center text-sm text-muted-foreground">
-                {t("Gerenciador de perfis do VALORANT.")}
-              </p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {t(
-                  "Ponkan não é endossado pela Riot Games e não reflete as opiniões da Riot Games ou de qualquer pessoa oficialmente envolvida na produção ou administração das propriedades da Riot Games. Riot Games e todas as propriedades associadas são marcas comerciais ou registradas da Riot Games, Inc.",
-                )}
-              </p>
+              <div className="ponkan-about-description-block">
+                <p>
+                  {t("Ponkan é")}{" "}
+                  <strong className="ponkan-about-accent">
+                    {t("gratuito e de código aberto")}
+                  </strong>
+                  {t(
+                    ". Salve, aplique e compartilhe perfis de configuração do VALORANT e consulte as ofertas da sua loja.",
+                  )}
+                </p>
+              </div>
+              <section className="ponkan-about-legal">
+                <p>
+                  {t("Este é um")} <strong>{t("projeto independente")}</strong>
+                  {", "}
+                  <strong>{t("sem endosso da Riot Games")}</strong>.
+                </p>
+                <p>
+                  {t(
+                    "Não representa as opiniões da empresa nem das pessoas oficialmente envolvidas na produção ou administração de suas propriedades.",
+                  )}
+                </p>
+                <p>
+                  <strong>VALORANT</strong>
+                  {t(
+                    " e demais propriedades associadas são marcas comerciais ou registradas da Riot Games, Inc.",
+                  )}
+                </p>
+              </section>
+              <footer className="ponkan-about-footer">
+                <a
+                  className="ponkan-about-github"
+                  href="https://github.com/rfpupo/ponkan"
+                  title="GitHub"
+                  aria-label={t("Abrir repositório no GitHub")}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void openGithub();
+                  }}
+                >
+                  <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+                  </svg>
+                  <span>/rfpupo/ponkan</span>
+                </a>
+              </footer>
             </DialogContent>
           </Dialog>
           <Toaster richColors position="bottom-right" />

@@ -1,3 +1,6 @@
+import { toast } from "sonner";
+import { readLanguage, translate } from "./i18n";
+
 const PREFIX = "ponkan-avatar:";
 export function loadProfileImage(id: string): string | undefined {
   try {
@@ -8,9 +11,40 @@ export function loadProfileImage(id: string): string | undefined {
   }
 }
 export function removeProfileImage(id: string) {
-  localStorage.removeItem(PREFIX + id);
+  try {
+    localStorage.removeItem(PREFIX + id);
+  } catch {
+    // Storage indisponível: nada a remover.
+  }
 }
-export async function saveProfileImage(id: string, file: File): Promise<string> {
+function isQuotaError(err: unknown): boolean {
+  return (
+    err instanceof DOMException &&
+    (err.name === "QuotaExceededError" ||
+      err.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+      err.code === 22 ||
+      err.code === 1014)
+  );
+}
+/** A6: quota cheia vira aviso, nunca exceção não tratada. */
+export function storeProfileImageValue(id: string, value: string): boolean {
+  try {
+    localStorage.setItem(PREFIX + id, value);
+    return true;
+  } catch (err) {
+    if (isQuotaError(err)) {
+      toast.warning(
+        translate(
+          readLanguage(),
+          "Não foi possível salvar a imagem: o armazenamento local está cheio.",
+        ),
+      );
+      return false;
+    }
+    throw err;
+  }
+}
+export async function saveProfileImage(id: string, file: File): Promise<string | null> {
   if (
     !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
     file.size > 10 * 1024 * 1024
@@ -38,8 +72,7 @@ export async function saveProfileImage(id: string, file: File): Promise<string> 
       128,
     );
     const value = canvas.toDataURL("image/jpeg", 0.86);
-    localStorage.setItem(PREFIX + id, value);
-    return value;
+    return storeProfileImageValue(id, value) ? value : null;
   } finally {
     bitmap.close();
   }

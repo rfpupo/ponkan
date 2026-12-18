@@ -12,7 +12,7 @@ use std::{
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize,
 };
 use tauri_plugin_autostart::ManagerExt;
 type R<T> = Result<T, String>;
@@ -92,6 +92,129 @@ fn read() -> R<Preferences> {
     }
     Ok(s)
 }
+/// Geometria persistida da janela principal (pixels físicos).
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct WindowState {
+    width: u32,
+    height: u32,
+    x: i32,
+    y: i32,
+    maximized: bool,
+}
+
+static NORMAL_BOUNDS: Mutex<Option<WindowState>> = Mutex::new(None);
+static SAVE_PENDING: AtomicBool = AtomicBool::new(false);
+
+fn window_state_path() -> R<std::path::PathBuf> {
+    Ok(profiles::data_root()?.join("window-state.json"))
+}
+
+fn read_window_state() -> Option<WindowState> {
+    let p = window_state_path().ok()?;
+    let b = fs::read(p).ok()?;
+    serde_json::from_slice(&b).ok()
+}
+
+fn current_bounds(window: &tauri::WebviewWindow) -> Option<WindowState> {
+    // Janela minimizada reporta geometria sentinela (ex.: y=-32768); não persistir.
+    if window.is_minimized().unwrap_or(false) {
+        return None;
+    }
+    let size = window.inner_size().ok()?;
+    let pos = window.outer_position().ok()?;
+    Some(WindowState {
+        width: size.width,
+        height: size.height,
+        x: pos.x,
+        y: pos.y,
+        maximized: false,
+    })
+}
+
+fn save_window_state(window: &tauri::WebviewWindow) {
+    let maximized = window.is_maximized().unwrap_or(false);
+    // Maximizado: preserva a geometria normal anterior para o restaurar.
+    let mut bounds = NORMAL_BOUNDS
+        .lock()
+        .ok()
+        .and_then(|g| *g)
+        .or_else(|| current_bounds(window));
+    if let Some(b) = bounds.as_mut() {
+        b.maximized = maximized;
+        if let Ok(p) = window_state_path() {
+            let _ = trash::atomic_json(&p, b);
+        }
+    }
+}
+
+fn schedule_save(app: &AppHandle) {
+    if SAVE_PENDING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(500));
+        SAVE_PENDING.store(false, Ordering::SeqCst);
+        if let Some(w) = handle.get_webview_window("main") {
+            save_window_state(&w);
+        }
+    });
+}
+
+/// Restaura tamanho/posição/estado, mantendo a janela dentro da área visível.
+fn restore_window_state(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("main") else {
+        return;
+    };
+    let Some(s) = read_window_state() else {
+        if let Ok(mut g) = NORMAL_BOUNDS.lock() {
+            *g = current_bounds(&w);
+        }
+        return;
+    };
+    let scale = w.scale_factor().unwrap_or(1.0);
+    let min_w = (1060.0 * scale).round() as u32;
+    let min_h = (600.0 * scale).round() as u32;
+    let monitors = w.available_monitors().unwrap_or_default();
+    let cx = s.x + s.width as i32 / 2;
+    let cy = s.y + s.height as i32 / 2;
+    let primary = w.primary_monitor().ok().flatten();
+    let mon = monitors
+        .iter()
+        .find(|m| {
+            let p = m.position();
+            let sz = m.size();
+            cx >= p.x && cx < p.x + sz.width as i32 && cy >= p.y && cy < p.y + sz.height as i32
+        })
+        .or(primary.as_ref());
+    let mut width = s.width.max(min_w);
+    let mut height = s.height.max(min_h);
+    let mut x = s.x;
+    let mut y = s.y;
+    if let Some(m) = mon {
+        let mp = m.position();
+        let ms = m.size();
+        width = width.min(ms.width);
+        height = height.min(ms.height);
+        x = x.clamp(mp.x, mp.x + ms.width as i32 - width as i32);
+        y = y.clamp(mp.y, mp.y + ms.height as i32 - height as i32);
+    }
+    let _ = w.set_size(PhysicalSize::new(width, height));
+    let _ = w.set_position(PhysicalPosition::new(x, y));
+    if let Ok(mut g) = NORMAL_BOUNDS.lock() {
+        *g = Some(WindowState {
+            width,
+            height,
+            x,
+            y,
+            maximized: false,
+        });
+    }
+    if s.maximized {
+        let _ = w.maximize();
+    }
+}
+
 pub fn get(app: &AppHandle) -> R<DesktopState> {
     let _g = PREF_LOCK
         .lock()
@@ -178,19 +301,40 @@ pub fn quit(app: &AppHandle) {
         let _ = app.emit("ponkan-desktop-busy", ());
         return;
     }
+    if let Some(w) = app.get_webview_window("main") {
+        save_window_state(&w);
+    }
     app.exit(0)
 }
-pub fn close(window: &tauri::Window, event: &tauri::WindowEvent) {
-    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-        if window.label() != "main" {
-            return;
+pub fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
+    if window.label() != "main" {
+        return;
+    }
+    match event {
+        tauri::WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            if let Some(w) = window.app_handle().get_webview_window("main") {
+                save_window_state(&w);
+            }
+            if read().map(|s| s.close_to_tray).unwrap_or(true) {
+                let _ = window.hide();
+            } else {
+                quit(window.app_handle())
+            }
         }
-        api.prevent_close();
-        if read().map(|s| s.close_to_tray).unwrap_or(true) {
-            let _ = window.hide();
-        } else {
-            quit(window.app_handle())
+        tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_) => {
+            if let Some(w) = window.app_handle().get_webview_window("main") {
+                if !w.is_maximized().unwrap_or(false) {
+                    if let Some(b) = current_bounds(&w) {
+                        if let Ok(mut g) = NORMAL_BOUNDS.lock() {
+                            *g = Some(b);
+                        }
+                    }
+                }
+                schedule_save(window.app_handle());
+            }
         }
+        _ => {}
     }
 }
 fn cleanup(app: &AppHandle) {
@@ -256,6 +400,7 @@ pub fn setup(app: &mut tauri::App) -> R<()> {
     });
     let args: Vec<_> = std::env::args().skip(1).collect();
     let startup = args.iter().any(|x| x == "--autostart");
+    restore_window_state(app.handle());
     if !startup || !s.start_minimized || args.iter().any(|x| x.starts_with("ponkan")) {
         show(app.handle())
     }

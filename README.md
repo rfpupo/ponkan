@@ -39,6 +39,12 @@ Ponkan works outside the game. It focuses on settings management and does not in
 - **File export (.pkn):** Keep a copy of a profile or send it to someone as a local file. You can include an author, description and avatar.
 - **File import:** Preview a profile, choose its name and add it to your library. Importing a profile leaves your current game settings untouched until you apply it.
 - **Short share codes:** Share supported settings without sending a file. Codes are optional and use is.gd, so generating or importing one requires an internet connection.
+- **Guided recovery:** If an apply operation is interrupted, Ponkan keeps a recovery record and offers verified options to restore, complete or keep the current configuration instead of silently overwriting it.
+
+<img src="assets/section-mark.svg" width="22" alt=""> **Store (read-only beta)**
+
+- **Store overview:** Open Store to see the daily offers, accessory offers and Night Market for the signed-in account, with prices, discounts and balances. It is only queried when you open Store or press refresh.
+- **No purchases:** The store view is read-only. It does not buy items, claim rewards or change account data.
 
 <img src="assets/section-mark.svg" width="22" alt=""> **Application preferences**
 
@@ -124,6 +130,7 @@ Ponkan is built with React and TypeScript for the interface and Tauri for the de
 | Export | Creates a local .pkn package with profile metadata and integrity information. |
 | Import | Checks the selected package or decoded portable settings before adding a profile to the library. |
 | Short code | Uses is.gd to share and retrieve compressed portable settings. |
+| Store | Reads the signed-in account's storefront and wallet from Riot's undocumented services when you open Store or refresh. Read-only; no purchases. |
 
 The backend includes transaction and recovery logic to help handle interrupted operations. Testing those recovery paths with live game data is still part of the beta work.
 
@@ -137,13 +144,11 @@ Your profiles, preferences, avatars, recycle bin entries and recovery records ar
 
 Saving and applying profiles uses your existing Riot Client session. Authorization tokens are handled in memory by the native backend. The local HTTPS connection accepts the Riot Client's local certificate, while connections to Riot's cloud service use TLS.
 
-If you choose to generate or import a short code, Ponkan communicates with is.gd. That service can receive the compressed settings and network metadata. The codes are not encrypted or confidential. Exporting a local file does not require sending it to that service.
-
-You can find the details in [Privacy](PRIVACY.md). The [Security](SECURITY.md) page explains how to report security issues without sharing private information.
+If you choose to generate or import a short code, Ponkan communicates with is.gd. That service can receive the compressed settings and network metadata. The codes are not encrypted or confidential. Exporting a local file does not require sending it to that service. Opening Store uses your Riot Client session to read your own storefront and wallet (read-only) and fetches public item metadata and client version from valorant-api.com, which is cached locally by the interface. Details are in [Privacy](PRIVACY.md). The [Security](SECURITY.md) page explains how to report security issues without sharing private information.
 
 ## Limitations
 
-Version 0.3.0 is the first planned beta for Windows 11 x64. The Windows CI build has passed, and clean installation and automated tests have been checked. Full native testing, recovery with live game data and migration from older versions remain incomplete.
+Version 0.3.0 is the beta for Windows 11 x64. The Windows CI build has passed, automated tests cover the isolated validation lab, and the installer candidate was checked in an isolated directory. In-game checks confirmed that sensitivity, V-Sync and display mode from a test profile loaded in VALORANT; resolution, monitor and frame-rate limit settings were only partially verified. Migration from older versions is not supported yet, and the installer blocks legacy data instead of modifying it.
 
 Ponkan is an independent project and has not been approved by Riot. Its settings integration uses undocumented services, so compatibility and protection against account restrictions cannot be guaranteed. Riot review and applicable distribution approval remain pending.
 
@@ -151,6 +156,9 @@ A few other things to keep in mind:
 
 - The installer is currently unsigned, and updates are installed manually.
 - Profiles may behave differently across accounts, computers or game versions. Portable profiles may contain only a subset of the original settings.
+- The store view relies on undocumented Riot endpoints (read-only, no purchases) and can stop working if Riot changes them. Riot's store, pricing and account data belong to Riot; this view is not approved or endorsed by Riot.
+- Video settings are computer-dependent: resolution and refresh rate from a profile are applied only when the destination monitor supports them, while monitor and hardware keys are preserved from the destination. In-game verification confirmed that sensitivity, V-Sync and display mode loaded; resolution and monitor fields remained disabled in Windowed Fullscreen on the tested machine, and the frame-rate limit was written to the configuration file but the game showed no enabled field for it, so it is only partially verified. Portable share codes do not carry resolution, display mode or monitor choice.
+- Share codes generated by 0.3.0 may include more settings than the earlier 0.3.0-beta release can import; codes created by earlier versions remain supported in 0.3.0.
 - The [third-party inventory](third-party-notices/INDEX.json) records two remaining questions about the provenance of dependency license notices.
 
 ## Build from source
@@ -160,7 +168,7 @@ The tested development environment uses Node.js 24.22.3, Rust 1.100.0, the MSVC 
 ```bash
 npm ci
 node scripts/verify-public-source.mjs
-npm run desktop:build -- --locked
+npm run desktop:build -- -- --locked
 ```
 
 The Windows NSIS installer is generated under `src-tauri/target/release/bundle/nsis/`.
@@ -168,10 +176,13 @@ The Windows NSIS installer is generated under `src-tauri/target/release/bundle/n
 To run the development version:
 
 ```bash
-npm run desktop:dev
+npm run desktop:dev      # Dev Sandbox: isolated data, simulated Riot backend
+npm run desktop:live     # Dev Live: real session/config, deliberate activation
+npm run lab:fast         # unit tests + isolated validation lab
+npm run lab:readiness    # release readiness checks (build, tests, notices)
 ```
 
-Development builds have their own application identity and storage, separate from the release version. Use example data when developing or reproducing issues. The committed lockfiles help keep dependency versions consistent between builds.
+Development builds have their own application identity and storage, separate from the release version. Dev Sandbox never reads or writes real VALORANT configuration or Riot account data; Dev Live keeps app data separate but uses the real game configuration and shares the operation lock with an installed release. The validation laboratory and its reports live under `scripts/lab.mjs` and `src-tauri/target/lab-reports/`. Use example data when developing or reproducing issues. The committed lockfiles help keep dependency versions consistent between builds.
 
 | Directory | Purpose |
 | --- | --- |
@@ -216,7 +227,7 @@ Contributions are welcome. Keep changes focused, follow the existing interface d
 
 ## Credits & license
 
-Ponkan is distributed under the [MIT License](LICENSE). The backend integration is adapted from [ValoUtils v1.0.17](https://github.com/windowsedd/ValoUtils). The project uses React, Tauri, Radix UI, shadcn/ui, Lucide, Poppins and other open-source components. Development is directed by the project maintainer with AI assistance.
+Ponkan is distributed under the [MIT License](LICENSE). The backend integration is adapted from [ValoUtils v1.0.17](https://github.com/windowsedd/ValoUtils). The project uses React, Tauri, Radix UI, shadcn/ui, Lucide, Poppins and other open-source components. Item names and artwork shown in the Store are cached locally from [valorant-api.com](https://valorant-api.com), a community project not affiliated with Riot Games; the artwork remains the property of Riot Games and is used here for an unofficial, non-commercial fan interface. Development is directed by the project maintainer with AI assistance.
 
 The [third-party acknowledgements](LICENSE-THIRD-PARTY.txt) and [notice inventory](third-party-notices/INDEX.json) contain the relevant credits and licensing information.
 

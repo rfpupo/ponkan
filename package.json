@@ -8,7 +8,19 @@
     "build": "tsc && vite build",
     "tauri": "tauri",
     "desktop:dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
-    "desktop:build": "tauri build --bundles nsis"
+    "desktop:sandbox": "node scripts/dev-launch.mjs sandbox",
+    "desktop:live": "node scripts/dev-launch.mjs live",
+    "desktop:build": "tauri build --bundles nsis",
+    "lab": "node scripts/lab.mjs",
+    "lab:fast": "node scripts/lab.mjs fast",
+    "lab:sandbox": "node scripts/lab.mjs sandbox",
+    "lab:integration": "node scripts/lab.mjs integration",
+    "lab:matrix": "node scripts/lab.mjs matrix",
+    "lab:recovery": "node scripts/lab.mjs recovery",
+    "lab:compat": "node scripts/lab.mjs compat",
+    "lab:real-external": "node scripts/lab.mjs real-external",
+    "lab:real-game": "node scripts/lab.mjs real-game",
+    "lab:readiness": "node scripts/lab.mjs readiness"
   },
   "dependencies": {
     "@fontsource/poppins": "^5.3.0",
@@ -32,6 +44,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.0.2",
+    "agentation": "^3.1.2",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "vite": "^8.0.16"

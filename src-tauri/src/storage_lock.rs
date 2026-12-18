@@ -1,7 +1,7 @@
 //! Cross-process exclusion. The file is never removed while locked.
 use std::{
     fs::{self, File, OpenOptions},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 pub(crate) fn reject_reparse(path: &Path, directory: bool) -> Result<(), String> {
@@ -47,8 +47,44 @@ pub(crate) fn acquire_at(root: &Path, name: &str) -> Result<File, String> {
     Ok(file)
 }
 
-pub(crate) fn acquire_game() -> Result<File, String> {
+/// Lock directory. Em Dev Sandbox os locks ficam isolados sob PonkanDevData; em
+/// Dev Live o lock de operação é o MESMO da versão publicada (PonkanLocks), para
+/// serializar escritas concorrentes na configuração real do jogo.
+pub(crate) fn locks_root() -> Result<PathBuf, String> {
+    #[cfg(debug_assertions)]
+    if crate::dev_env::is_sandbox() {
+        if let Some(p) = std::env::var_os("PONKAN_LOCKS_ROOT") {
+            return Ok(PathBuf::from(p));
+        }
+        return Ok(crate::profiles::data_root()?.join("locks"));
+    }
     let base = std::env::var_os("LOCALAPPDATA").ok_or("AppData não encontrado")?;
-    acquire_at(&Path::new(&base).join("PonkanLocks"), "riot.lock")
+    Ok(Path::new(&base).join("PonkanLocks"))
 }
 
+pub(crate) fn acquire_game() -> Result<File, String> {
+    acquire_at(&locks_root()?, "riot.lock")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testutil::TempDir;
+
+    #[test]
+    fn lock_is_exclusive_until_released() {
+        let root = TempDir::new("lock");
+        let first = acquire_at(root.path(), "riot.lock").unwrap();
+        assert!(acquire_at(root.path(), "riot.lock").is_err());
+        drop(first);
+        assert!(acquire_at(root.path(), "riot.lock").is_ok());
+    }
+
+    #[test]
+    fn lock_creates_missing_root() {
+        let root = TempDir::new("lock");
+        let nested = root.path().join("nested");
+        let _guard = acquire_at(&nested, "x.lock").unwrap();
+        assert!(nested.join("x.lock").exists());
+    }
+}
