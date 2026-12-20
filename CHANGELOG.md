@@ -14,6 +14,7 @@
 - Development-only validation laboratory and isolated Dev Sandbox / Dev Live environments (not included in the release installer).
 - In-game verification on the connected account confirmed that sensitivity and V-Sync values loaded from a test profile and that display mode matched; resolution and monitor fields remain computer-dependent in Windowed Fullscreen, and the frame-rate limit was written to the configuration file but not shown as an enabled option in the game menu.
 - Installer registers the `ponkan://` share protocol; synthetic Store fixtures are excluded from the release bundle.
+- Updated application icon across the window, taskbar, tray, executable and installer.
 - Isolated Dev Sandbox storage no longer shares the library with Dev Live; native profile matching compares INI settings semantically.
 - Updated dependency lockfile (npm audit clean) and third-party notice inventory.
 - Migration from legacy installations is still not supported: the installer blocks legacy or incomplete migration data instead of modifying it.
